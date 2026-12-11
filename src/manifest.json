@@ -2,8 +2,8 @@
   "package": "com.haooz.chedule",
   "name": "Nexio课程表",
   "icon": "/common/icon.png",
-  "versionName": "2.0.6-release",
-  "versionCode": 206,
+  "versionName": "2.0.7-release",
+  "versionCode": 207,
   "minPlatformVersion": 1200,
   "simulationVersion": "default",
   "deviceTypeList": ["watch"],
@@ -14,7 +14,8 @@
     { "name": "system.storage" },
     { "name": "system.interconnect" },
     { "name": "system.prompt" },
-    { "name": "system.device" }
+    { "name": "system.device" },
+    { "name": "system.file" }
   ],
   "config": {
     "logLevel": "log",

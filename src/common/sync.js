@@ -89,6 +89,13 @@ import interconnect from '@system.interconnect'
 import storage from '@system.storage'
 import prompt from '@system.prompt'
 import schedule from './schedule'
+import util from './util'
+/*
+ * 导出给 Canopus 原生模块（课前提醒）读的课表文件。
+ * 少了这一步，手环上的 nexio_alert 模块永远「源 未找到」——
+ * Band 11 的 212 工程一直有，本工程（Band 10 Pro）之前漏了。
+ */
+import exportFile from './export_file'
 
 const PROTOCOL = 'nexio.schedule'
 /** 向手机端发请求时带的协议版本 */
@@ -166,6 +173,8 @@ let cachePending = false
 let lastSource = ''
 let lastShape = ''
 let lastAt = 0
+/** 最近一次「导出给 Canopus 模块」的结果（{ok,path,len,err}），排查用 */
+let lastExport = null
 /** 请求节流 / 重试状态 */
 let lastRequestAt = 0
 let retryTimer = null
@@ -540,6 +549,211 @@ function weekAtOf(payload) {
     : payload.savedAt || Date.now()
 }
 
+/*
+ * 把刚写进缓存的整表同步导出成文件给 Canopus 模块读。
+ *
+ * 为什么和 persist 绑在一起：两者必须写同一份内容才不分叉 —— persist 写的是
+ * `JSON.stringify(compactForCache(payload))`，导出文件就是它外面再包一层
+ * `{"exportedAt":...,"payload":...}`。模块的解析器正好认这个外壳。
+ * 节流在 export_file 里（1 分钟），手机频繁推同一张课表不会反复擦写闪存。
+ */
+function publishToModule(payload) {
+  if (!payload || payload.action === ACTION.CLEAR) {
+    exportFile.removeExports(function (r) {
+      console.log('[sync] 清空后删除导出文件: ' + (r.err || 'ok'))
+    })
+    return
+  }
+  try {
+    exportFile.writeSchedule(JSON.stringify(compactForCache(payload)), function (r) {
+      if (r.ok) {
+        console.log('[sync] 已导出整表: ' + (r.path || '(节流)') + ' ' + r.len + 'B')
+      } else {
+        console.log('[sync] 导出整表失败: ' + r.err)
+      }
+      lastExport = r
+      notify()
+    })
+  } catch (e) {
+    console.log('[sync] 导出整表异常: ' + e)
+  }
+  /* 课表变了：开关开着就顺手把「今天剩余的课」摘要重写一遍 */
+  writeRemindSummary(false)
+}
+
+/* ---------------------------------------------------------------------------
+ * 课前提醒（摘要模式）
+ *
+ * 和 212 工程（../MI Band）是同一个功能：用户在「关于」页打开开关后，每次回到
+ * 前台 / 课表变化，就把「今天还没开始的课」写成一小段 JSON：
+ *   {"v":1,"exportedAt":<ms>,"lead":<分>,"classes":[{"at":<ms>,"name":..,"loc":..}]}
+ * 常驻的 Canopus 模块直接按 at 弹通知，不用自己算周次/调休/时区。
+ *
+ * 为什么摘要比整表好：周次、单双周、调休、时区这些「算哪天有课」的逻辑快应用本来就有，
+ * 交给它算完，模块只负责到点响；文件也就几百字节，写盘与解析都便宜。
+ * ------------------------------------------------------------------------- */
+
+/** 摘要格式版本（模块按 v=1 解析） */
+const SUMMARY_VERSION = 1
+/** 开关状态（页面通过 getStatus 读，写走 setRemindSwitch） */
+let remindOn = false
+/** 摘要内容签名：内容没变就不重复写盘 */
+let lastSummarySig = ''
+
+/**
+ * Canopus 模块（Nexio_Alert）装没装。
+ *
+ * 判定方式：模块每次激活时会在 /data/files 下留一份回执
+ * （nexio_alert_ack.json），快应用读得到就读到。
+ *
+ * 两个状态要分开记（Band 11 实测的教训）：
+ *   modChecked —— 探过了没有；
+ *   modMissing —— 探的结果。
+ * 刚打开时 Vela 的文件分区可能还没就绪，第一次 readText 必然失败；
+ * 若把「还没探完」当成「未安装」，关于页就会先闪一下红字 + 灰开关，
+ * 用户看到的就是「明明装了却说没装」。所以：
+ *   没探过 → 按「已安装」显示（开关可以点，点了也只是写不进去）；
+ *   探完且四处都没有 → 才显示「请安装 Nexio_Alert」。
+ */
+let modChecked = false
+let modMissing = false
+/** 回执命中的 URI / 文件内容（只做诊断展示，不参与逻辑） */
+let modAckUri = ''
+let modAckText = ''
+
+/** "HH:MM" → 今天该时刻的 epoch 毫秒；解析失败返回 0 */
+function courseStartMs(timeStr, baseDate) {
+  if (!timeStr) return 0
+  const parts = String(timeStr).split(':')
+  if (parts.length < 2) return 0
+  const hh = parseInt(parts[0], 10)
+  const mm = parseInt(parts[1], 10)
+  if (isNaN(hh) || isNaN(mm)) return 0
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate())
+  d.setHours(hh, mm, 0, 0)
+  return d.getTime()
+}
+
+/** 组装「今天剩余的课」（只保留还没开始的），返回 { ok, json, count, lead, firstAt, firstName, err } */
+function buildSummaryJson() {
+  const now = new Date()
+  let list
+  try {
+    list = schedule.getTodayCourses(now) || []
+  } catch (e) {
+    return { ok: false, json: '', count: 0, lead: 0, firstAt: 0, firstName: '', err: '取今日课程失败' }
+  }
+  let lead = 15
+  try {
+    const l = schedule.preClassLeadMinutes()
+    if (l > 0 && l <= 120) lead = l
+  } catch (e) { /* 用缺省 15 */ }
+
+  const nowMs = now.getTime()
+  const classes = []
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i]
+    const at = courseStartMs(c.startTime, now)
+    if (at <= 0) continue
+    /* 只保留「还没开始」的课：正在上的课不再提醒 */
+    if (at <= nowMs) continue
+    classes.push({ at: at, name: c.name || '', loc: c.location || '' })
+  }
+  classes.sort(function (a, b) { return a.at - b.at })
+
+  const obj = { v: SUMMARY_VERSION, exportedAt: nowMs, lead: lead, classes: classes }
+  const first = classes.length ? classes[0] : null
+  return {
+    ok: true,
+    json: JSON.stringify(obj),
+    count: classes.length,
+    lead: lead,
+    firstAt: first ? first.at : 0,
+    firstName: first ? first.name : '',
+    err: ''
+  }
+}
+
+/**
+ * 写摘要文件。开关关着就什么都不做（除非 force）。
+ * @param {boolean} force 忽略「内容没变」判断（开关打开那一刻要立即生效）
+ */
+function writeRemindSummary(force) {
+  if (!remindOn && !force) return
+  const built = buildSummaryJson()
+  if (!built.ok) {
+    console.log('[sync] 摘要生成失败: ' + (built.err || ''))
+    notify()
+    return
+  }
+  if (!force && built.json === lastSummarySig) return
+  lastSummarySig = built.json
+  const line = built.count + ' 节' + (built.firstAt > 0
+    ? ' · 首节 ' + util.formatClock(new Date(built.firstAt)) + ' ' + built.firstName
+    : '') + ' · 提前 ' + built.lead + ' 分'
+  try {
+    exportFile.writeSummary(built.json, function (r) {
+      const okN = (r.okPaths || []).length
+      /*
+       * 与 212 工程（Band 11）一致：把**完整 URI** 打出来，而不是短标签。
+       * 排查时能一眼看出「写到了哪个分区 / 哪条路径成功哪个失败」，
+       * 这正是模块那边读不到文件时最需要的信息。
+       */
+      let detail = line
+      if (r.ok) {
+        detail += '\n写成功: ' + (r.okPaths || []).join(' , ')
+      } else {
+        detail += '\n写失败: ' + (r.err || '') + ' [' + (r.failShort || []).join(',') + ']'
+      }
+      if (!r.ok) console.log('[sync] 摘要写入失败 ' + r.err + ' 路径=' + (r.failPaths || []).join(','))
+      else console.log('[sync] 摘要写入成功 ' + okN + ' 处: ' + (r.okPaths || []).join(','))
+      notify()
+    }, true)
+  } catch (e) {
+    console.log('[sync] 摘要写入异常: ' + e)
+    notify()
+  }
+}
+
+/**
+ * 探一次模块回执（关于页在 onInit / onShow 调）。
+ *
+ * 为什么要异步探而不是 state 缓存：模块可能在快应用之后才被装/卸，
+ * 每次进关于页重新读一遍最省心，代价只是一次小文件读。
+ */
+function probeModule(cb) {
+  exportFile.readAck(function (r) {
+    modChecked = true
+    modMissing = !r.ok
+    modAckUri = r.ok ? r.uri : ''
+    modAckText = r.ok ? (r.text || '') : ''
+    if (!r.ok) console.log('[sync] 模块回执未找到，视为未安装（试过 ' + r.tried + ' 处）')
+    else console.log('[sync] 模块回执 ' + r.uri + ' = ' + modAckText)
+    if (typeof cb === 'function') cb({ missing: modMissing, checked: modChecked, uri: modAckUri, text: modAckText })
+    notify()
+  })
+}
+
+/** 页面切换开关：持久化 + 打开时立刻写一次摘要 */
+function setRemindSwitch(on, cb) {  remindOn = !!on
+  exportFile.saveRemindSwitch(remindOn, function () {
+    if (typeof cb === 'function') cb(remindOn)
+  })
+  if (remindOn) {
+    writeRemindSummary(true)
+  }
+  notify()
+}
+
+/** 启动时读回开关状态；读到「开」就补写一次摘要（否则首次进页面永远不写） */
+function loadRemindSwitch() {
+  exportFile.loadRemindSwitch(function (on) {
+    remindOn = on
+    if (on) writeRemindSummary(false)
+    notify()
+  })
+}
+
 function persist(payload, done) {
   const value = JSON.stringify(compactForCache(payload))
   // 文档：value 为空字符串等于删除该项，所以空内容不写
@@ -553,15 +767,19 @@ function persist(payload, done) {
       value: value,
       success: function () {
         cachedAt = payload.savedAt || Date.now()
+        publishToModule(payload)
         if (done) done(null)
       },
       fail: function (data, code) {
         lastError = 'storage.set fail ' + code
+        // 缓存没写进去也照样试着导出：模块只认文件，这一路不该被 storage 拖住
+        publishToModule(payload)
         if (done) done(lastError)
       }
     })
   } catch (e) {
     lastError = String(e)
+    publishToModule(payload)
     if (done) done(lastError)
   }
 }
@@ -1105,6 +1323,8 @@ function scheduleRetry() {
  */
 function ensureFresh(reason) {
   const tag = reason || 'ensure-fresh'
+  /* 回到前台：开关开着就趁这次把摘要刷新一遍（模块只认文件，靠这次落盘） */
+  writeRemindSummary(false)
   if (!lastAt || Date.now() - lastAt > STALE_MS) {
     retryCount = 0
     requestSync(tag, true)
@@ -1126,6 +1346,8 @@ function init() {
   // 幂等：app.ux 与页面 onInit 都会调 init()。已经起来过就直接返回，
   // 否则会重复读一遍 storage、重复 notify（首屏多一次无谓的整页重渲染）。
   if (connect) return
+  /* 课前提醒开关：读回持久化状态（跨启动保留）；读到「开」会补写一次摘要 */
+  loadRemindSwitch()
   // 缓存必须先读：冷启动时不依赖任何连接状态
   cachePending = true
   // 看门狗：个别平台实现可能不回 storage 回调，1.5s 后强制结束 pending 并通知一次，
@@ -1154,6 +1376,19 @@ function init() {
             /* 冷启动恢复出来的课表也要能导出（手环离线时这是唯一的来源） */
             rememberPayload(result.payload)
             console.log('[sync] cache restored, savedAt=' + cachedAt + ' ' + lastShape)
+            /*
+             * 冷启动补写一次导出文件：慢的话模块最长要等两分钟（它的重扫周期）
+             * 才看到新内容，但至少不会因为「这次没连手机」而完全没数据。
+             * force=true：这一刻不受 1 分钟节流限制，否则开机后第一次恢复会被跳过。
+             */
+            exportFile.exportFromCache(function (r) {
+              if (r.ok) {
+                console.log('[sync] 冷启动补写导出文件: ' + (r.path || '(节流)'))
+              } else {
+                console.log('[sync] 冷启动补写失败: ' + r.err)
+              }
+              lastExport = r
+            }, true)
           } else {
             lastError = 'cache rejected: ' + result.error
             console.log('[sync] cache rejected:', result.error)
@@ -1306,6 +1541,20 @@ function getStatus() {
     exportPercent: exportPercent,
     /** 传输失败页是否正在显示（手机推的课表用不了 / 请求后手机没回应） */
     xferError: !!xferError,
+    /** 最近一次导出给 Canopus 模块的结果（null=还没试过） */
+    exportOk: !!(lastExport && lastExport.ok),
+    exportPath: (lastExport && lastExport.path) || '',
+    exportErr: (lastExport && lastExport.err) || '',
+    /** 课前提醒开关（摘要模式） */
+    remindOn: remindOn,
+    /** Canopus 模块没装：关于页据此把开关灰掉并显示红字提示 */
+    modMissing: modMissing,
+    /** 是否已经探过（没探过时不要显示「请安装」） */
+    modChecked: modChecked,
+    modAckUri: modAckUri,
+    modAckText: modAckText,
+    /** 最近一次写成功的目录（关于页诊断用） */
+    writeDir: exportFile.getWriteDir ? exportFile.getWriteDir() : '',
     /** 失败页上的日志行（已是可以直接展示的短句） */
     xferErrorLines: xferError ? xferError.lines : []
   }
@@ -1325,6 +1574,11 @@ export default {
   diagnose: diagnose,
   handlePhoneMessage: handlePhoneMessage,
   normalizePayload: normalizePayload,
+  /* 课前提醒开关 + 摘要导出（关于页的开关用这三个） */
+  setRemindSwitch: setRemindSwitch,
+  loadRemindSwitch: loadRemindSwitch,
+  writeRemindSummary: writeRemindSummary,
+  probeModule: probeModule,
   onScheduleChange: onScheduleChange,
   onExportState: onExportState,
   onXferError: onXferError,

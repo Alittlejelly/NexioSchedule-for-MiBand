@@ -44,7 +44,9 @@ tools/               # 辅助脚本
   check-wearable-sync.mjs   # 与手机端通讯的回归检查（不需要设备）
   create_github_release.py  # 发布 GitHub Release 并上传 rpk
   release-body.md           # 上一步使用的 Release 说明
-release/             # 随仓库发布的 rpk（两个分辨率）
+dist/                # 构建产物落点：com.haooz.chedule.release.<版本>.rpk
+  archive/           # 历史 rpk 归档（按屏宽归位；随 dist 一起不入库）
+release/             # 对外发版的两份 rpk，由各工程 dist/ 覆盖而来（见「产物落点」）
 CHANGELOG.md         # 更新日志
 ```
 
@@ -92,15 +94,37 @@ node tools/check-wearable-sync.mjs 我的课表.json         # 追加真实课�
 判不出原因（例如老固件没有 `diagnosis`）时，手环仍会自动重试：`onopen` 强制拉、
 数据过期（5 分钟）主动 request、通道就绪时每 5 分钟轮询一次。
 
+## 产物落点
+
+构建产物**只落在各工程自己的 `dist/`**，仓库里不再有第二个手工维护的拷贝点：
+
+| 落点 | 内容 | 是否入库 |
+|---|---|---|
+| `<工程>/dist/` | 该工程当前的构建产物，唯一来源 | 否（`.gitignore` 的 `dist/`） |
+| `<工程>/dist/archive/` | 历史版本与手工导出的 debug 包，按屏宽归位 | 否 |
+| `release/` | 对外发版的两个包，从各工程 `dist/` 覆盖而来 | 是（`!release/*.rpk`） |
+| `backups/legacy/` | 根目录一次性脚本与临时文件的归档 | 否 |
+
+三个工程与屏宽（`designWidth`）的对应关系，归档按这个归位：
+
+| 工程 | designWidth | `release/` 里的名字 |
+|---|---|---|
+| `../MI Band Pro` | 336 | `Nexio 课程表（小米手环10Pro）.rpk` |
+| `../MI Band` | 212 | `Nexio 课程表（小米手环 10、11）.rpk` |
+| `../Xiaomi Watch` | 480 | 不发到 GitHub Release，产物留在自己的 `dist/` |
+
 ## 发布
 
 ```bash
-npm run release                                                   # 生成 dist/com.haooz.chedule.release.<版本>.rpk
+npm run release                                        # 生成 dist/com.haooz.chedule.release.<版本>.rpk
 cp dist/com.haooz.chedule.release.<版本>.rpk "release/Nexio 课程表（小米手环10Pro）.rpk"
-python tools/create_github_release.py <版本>                        # 建 Release 并上传两个 rpk
+cp "../MI Band/dist/com.haooz.chedule.release.<版本>.rpk" "release/Nexio 课程表（小米手环 10、11）.rpk"
+python tools/create_github_release.py <版本>             # 建 Release 并上传两个 rpk
 ```
 
-`release/` 下两个 rpk 随版本更新（胶囊屏那份由 `../MI Band` 构建后复制过来）。
+`release/` 只是发布用的落点，**内容必须等于对应工程 `dist/` 里的包**；
+`create_github_release.py` 会优先从各工程 `dist/` 取包，并在与 `release/` 不一致时打警告，
+所以忘了 `cp` 也不会把旧包发出去。
 
 ## 签名说明
 

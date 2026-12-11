@@ -162,6 +162,8 @@ dist/
 *.rpk
 # Keep published first-party RPK releases
 !release/*.rpk
+# 导出/下载的临时包一律进各工程 dist/archive/，不在仓库里留第二个落点
+downloads/
 
 # Python
 __pycache__/

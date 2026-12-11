@@ -6,12 +6,15 @@
     python tools/create_github_release.py 1.2.0 --draft   # 先建草稿
 
 说明：
-    - 资产取自仓库里的 release/*.rpk（已随版本更新），上传时改成便于识别的英文名；
+    - 产物只在各工程自己的 dist/，脚本优先从 dist/ 取包；release/ 只是发版落点，
+      与 dist/ 不一致时打警告并按 dist 上传，避免把旧包发出去；
+    - 上传时改成便于识别的英文名；
     - Release 说明默认读 tools/release-body.md（存在时），否则用最小默认文案；
     - 凭据优先用 `gh auth token`，取不到再退回 `git credential fill`。
 """
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -21,13 +24,38 @@ from pathlib import Path
 
 REPO = "Alittlejelly/NexioSchedule-for-MiBand"
 REPO_ROOT = Path(__file__).resolve().parent.parent
+WORKSPACE = REPO_ROOT.parent
 
-# (仓库内 rpk 路径, 上传后的资产名模板)
-ASSETS = [
-    ("release/Nexio 课程表（小米手环10Pro）.rpk", "NexioSchedule-MiBand-v{ver}-336x480-pro.rpk"),
-    ("release/Nexio 课程表（小米手环 10、11）.rpk", "NexioSchedule-MiBand-v{ver}-212x520.rpk"),
+# (工程目录, release/ 里的发版名, 上传后的资产名模板)
+PROJECTS = [
+    ("MI Band Pro", "Nexio 课程表（小米手环10Pro）.rpk", "NexioSchedule-MiBand-v{ver}-336x480-pro.rpk"),
+    ("MI Band", "Nexio 课程表（小米手环 10、11）.rpk", "NexioSchedule-MiBand-v{ver}-212x520.rpk"),
 ]
 BODY_FILE = REPO_ROOT / "tools" / "release-body.md"
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def resolve_asset(project: str, release_name: str, ver: str) -> Path:
+    """优先取工程 dist/ 里当前版本的包；dist 没有才退回 release/ 的手工拷贝。"""
+    dist_dir = WORKSPACE / project / "dist"
+    release_path = REPO_ROOT / "release" / release_name
+    candidates = sorted(dist_dir.glob(f"com.haooz.chedule.release.{ver}*.rpk")) if dist_dir.is_dir() else []
+
+    if candidates:
+        src = candidates[-1]
+        if release_path.is_file() and sha256(src) != sha256(release_path):
+            print(f"警告：release/{release_name} 与 {project}/dist/{src.name} 不一致，按 dist 上传", file=sys.stderr)
+        return src
+    if release_path.is_file():
+        print(f"警告：{project}/dist 里没有 {ver} 的包，退回 release/{release_name}", file=sys.stderr)
+        return release_path
+    raise SystemExit(
+        f"找不到 rpk：{project}/dist/com.haooz.chedule.release.{ver}*.rpk 或 release/{release_name}\n"
+        "请先在该工程里 `npm run release`"
+    )
 
 
 def github_token() -> str:
@@ -90,9 +118,8 @@ def main() -> None:
     tag = f"v{ver}"
     body = BODY_FILE.read_text(encoding="utf-8") if BODY_FILE.is_file() else f"NexioSchedule MiBand v{ver}"
 
-    missing = [p for p, _ in ASSETS if not (REPO_ROOT / p).is_file()]
-    if missing:
-        raise SystemExit("缺少 rpk：" + "、".join(missing) + "\n请先 `npm run release` 并把产物复制到 release/")
+    sources = [(project, resolve_asset(project, release_name, ver), name_tpl)
+               for project, release_name, name_tpl in PROJECTS]
 
     token = github_token()
 
@@ -117,14 +144,14 @@ def main() -> None:
         print(f"已创建 release id={rel['id']} {rel['html_url']}")
 
     upload_url = rel["upload_url"].split("{", 1)[0]
-    for path, name_tpl in ASSETS:
+    for project, src, name_tpl in sources:
         name = name_tpl.format(ver=ver)
-        data = (REPO_ROOT / path).read_bytes()
+        data = src.read_bytes()
         asset = request(
             "POST", f"{upload_url}?name={name}", token, data=data,
             content_type="application/octet-stream",
         )
-        print(f"已上传 {asset.get('name')} -> {asset.get('browser_download_url')}")
+        print(f"已上传 {asset.get('name')}（取自 {src.relative_to(WORKSPACE)}）-> {asset.get('browser_download_url')}")
 
     print(f"完成：https://github.com/{REPO}/releases/tag/{tag}")
 
