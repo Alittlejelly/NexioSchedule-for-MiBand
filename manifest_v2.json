@@ -39,7 +39,7 @@
       "updatelogs": [
         {
           "version": "2.0.7-release",
-          "content": "1.新增对于Nexio_Alert的支持"
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
         },
         {
           "version": "2.0.6-release",
@@ -72,10 +72,14 @@
       ]
     },
     "xmb10": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmb10.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -108,12 +112,12 @@
     },
     "xmb11": {
       "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb11.rpk",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
       "versionCode": 207,
       "updatelogs": [
         {
           "version": "2.0.7-release",
-          "content": "1.新增对于Nexio_Alert的支持"
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
         },
         {
           "version": "2.0.6-release",
@@ -146,10 +150,14 @@
       ]
     },
     "xmb10nfc": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmb10.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -182,12 +190,12 @@
     },
     "xmb11nfc": {
       "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb11.rpk",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
       "versionCode": 207,
       "updatelogs": [
         {
           "version": "2.0.7-release",
-          "content": "1.新增对于Nexio_Alert的支持"
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
         },
         {
           "version": "2.0.6-release",
@@ -220,10 +228,14 @@
       ]
     },
     "xmrw5": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -251,10 +263,14 @@
       ]
     },
     "xmrw6": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -282,10 +298,14 @@
       ]
     },
     "xmrw5xring": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "D:\\mimoProject\\Xiaomi Watch"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -313,10 +333,14 @@
       ]
     },
     "xmb9": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmb10.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -344,10 +368,14 @@
       ]
     },
     "xmb9p": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -375,10 +403,14 @@
       ]
     },
     "xmws4xring": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmws4xring.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -386,10 +418,14 @@
       ]
     },
     "xmws441": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmws4xring.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -397,10 +433,14 @@
       ]
     },
     "xmws4": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmws4xring.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -408,10 +448,14 @@
       ]
     },
     "xmws541": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmws4xring.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -419,10 +463,14 @@
       ]
     },
     "xmws5": {
-      "version": "2.0.6-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.6-release-xmws4xring.rpk",
-      "versionCode": 206,
+      "version": "2.0.7-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
+      "versionCode": 207,
       "updatelogs": [
+        {
+          "version": "2.0.7-release",
+          "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
+        },
         {
           "version": "2.0.6-release",
           "content": "1.新增提取手环/手表端的json课表（通过AstroBox插件提取）\n2.新增apk端传输课表时错误日志弹出\n3.新增对小米vela圆表的支持"
@@ -431,7 +479,6 @@
     }
   },
   "ext": {
-    "enableAstroBoxCreatorFeatures": true,
     "bundledResources": {
       "recommended": [
         {
