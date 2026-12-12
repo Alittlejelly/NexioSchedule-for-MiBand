@@ -600,26 +600,14 @@ let remindOn = false
 /** 摘要内容签名：内容没变就不重复写盘 */
 let lastSummarySig = ''
 
-/**
- * Canopus 模块（Nexio_Alert）装没装。
+/*
+ * 「模块装没装」的检测已移除。
  *
- * 判定方式：模块每次激活时会在 /data/files 下留一份回执
- * （nexio_alert_ack.json），快应用读得到就读到。
- *
- * 两个状态要分开记（Band 11 实测的教训）：
- *   modChecked —— 探过了没有；
- *   modMissing —— 探的结果。
- * 刚打开时 Vela 的文件分区可能还没就绪，第一次 readText 必然失败；
- * 若把「还没探完」当成「未安装」，关于页就会先闪一下红字 + 灰开关，
- * 用户看到的就是「明明装了却说没装」。所以：
- *   没探过 → 按「已安装」显示（开关可以点，点了也只是写不进去）；
- *   探完且四处都没有 → 才显示「请安装 Nexio_Alert」。
+ * 原实现靠读模块留下的回执文件判断，但快应用能看见哪些目录取决于
+ * internal:// 到真实路径的映射，各机型还不一致；判不准时只会误导用户
+ * （明明在跑却显示未安装、开关还被灰掉）。现在开关一律可点、照常写摘要，
+ * 模块有没有装由它自己的界面说了算。
  */
-let modChecked = false
-let modMissing = false
-/** 回执命中的 URI / 文件内容（只做诊断展示，不参与逻辑） */
-let modAckUri = ''
-let modAckText = ''
 
 /** "HH:MM" → 今天该时刻的 epoch 毫秒；解析失败返回 0 */
 function courseStartMs(timeStr, baseDate) {
@@ -713,25 +701,6 @@ function writeRemindSummary(force) {
     console.log('[sync] 摘要写入异常: ' + e)
     notify()
   }
-}
-
-/**
- * 探一次模块回执（关于页在 onInit / onShow 调）。
- *
- * 为什么要异步探而不是 state 缓存：模块可能在快应用之后才被装/卸，
- * 每次进关于页重新读一遍最省心，代价只是一次小文件读。
- */
-function probeModule(cb) {
-  exportFile.readAck(function (r) {
-    modChecked = true
-    modMissing = !r.ok
-    modAckUri = r.ok ? r.uri : ''
-    modAckText = r.ok ? (r.text || '') : ''
-    if (!r.ok) console.log('[sync] 模块回执未找到，视为未安装（试过 ' + r.tried + ' 处）')
-    else console.log('[sync] 模块回执 ' + r.uri + ' = ' + modAckText)
-    if (typeof cb === 'function') cb({ missing: modMissing, checked: modChecked, uri: modAckUri, text: modAckText })
-    notify()
-  })
 }
 
 /** 页面切换开关：持久化 + 打开时立刻写一次摘要 */
@@ -1547,12 +1516,6 @@ function getStatus() {
     exportErr: (lastExport && lastExport.err) || '',
     /** 课前提醒开关（摘要模式） */
     remindOn: remindOn,
-    /** Canopus 模块没装：关于页据此把开关灰掉并显示红字提示 */
-    modMissing: modMissing,
-    /** 是否已经探过（没探过时不要显示「请安装」） */
-    modChecked: modChecked,
-    modAckUri: modAckUri,
-    modAckText: modAckText,
     /** 最近一次写成功的目录（关于页诊断用） */
     writeDir: exportFile.getWriteDir ? exportFile.getWriteDir() : '',
     /** 失败页上的日志行（已是可以直接展示的短句） */
@@ -1578,7 +1541,7 @@ export default {
   setRemindSwitch: setRemindSwitch,
   loadRemindSwitch: loadRemindSwitch,
   writeRemindSummary: writeRemindSummary,
-  probeModule: probeModule,
+  /** 课前提醒开关（摘要模式） */
   onScheduleChange: onScheduleChange,
   onExportState: onExportState,
   onXferError: onXferError,

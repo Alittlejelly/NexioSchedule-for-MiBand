@@ -62,34 +62,12 @@ const SUMMARY_URIS = [
 const SCHEDULE_GAP_MS = 60 * 1000
 
 /**
- * 模块回执候选（模块 1.9.29 起每次激活时写这个文件）。
+ * 模块回执（nexio_alert_ack.json）的读取已移除。
  *
- * 用途只有一个：让关于页知道「Nexio_Alert 装没装」。
- * Vela 侧没有任何 API 能查 Canopus 模块列表，所以由模块反过来留一份文件，
- * 这里读到就算已安装，全读不到就算未安装（关于页据此灰掉开关 + 红字提示）。
- *
- * 1.9.29 的两处修正，这一版要跟：模块优先把回执写在「它刚读到的课表的同一目录」，
- * 然后才退到分区根目录。所以 internal://files / internal://cache 仍排最前，
- * 再把 tmp / mass 和四个绝对路径补齐 —— 1.9.27 只写分区根目录时读不到，
- * 很可能就是分区根不可写，模块退到了别的分区而我们没查那几个。
+ * 原用途是让关于页判断「Nexio_Alert 装没装」，但能否读到取决于
+ * internal:// 到真实路径的映射，各机型不一致，判不准时反而误导用户。
+ * 现在不检测，开关一律可点、照常写摘要。
  */
-const ACK_URIS = [
-  'internal://files/nexio_alert_ack.json',
-  'internal://cache/nexio_alert_ack.json',
-  'internal://tmp/nexio_alert_ack.json',
-  'internal://mass/nexio_alert_ack.json',
-  /* Band 11：internal://files 的真身（模块报过来的整表路径就在这儿） */
-  '/data/quickapp/files/com.haooz.chedule/files/nexio_alert_ack.json',
-  '/data/quickapp/app/com.haooz.chedule/files/nexio_alert_ack.json',
-  /* Band 10 Pro：包根在 /data/app/<包名>/ */
-  '/data/app/com.haooz.chedule/files/nexio_alert_ack.json',
-  '/data/app/files/com.haooz.chedule/files/nexio_alert_ack.json',
-  /* 分区根（模块写不进应用目录时的退路） */
-  '/data/files/nexio_alert_ack.json',
-  '/data/cache/nexio_alert_ack.json',
-  '/data/tmp/nexio_alert_ack.json',
-  '/data/mass/nexio_alert_ack.json'
-]
 
 let lastScheduleAt = 0
 let lastScheduleSig = ''
@@ -148,8 +126,7 @@ function writeAll(uris, index, text, cb, okPaths, failPaths) {
     return
   }
   if (index >= uris.length) {
-    /* 记下「写得进去的那个目录」：模块会把回执写在同一个目录里，
-       这里读回来就是对得上的。详见 readAck 的注释。 */
+    /* 记下「写得进去的那个目录」，读回校验从这里读，保证对得上。 */
     if (okPaths.length) writeDir = dirOf(okPaths[0])
     cb({
       ok: okPaths.length > 0,
@@ -320,66 +297,6 @@ function saveRemindSwitch(on, cb) {
   }
 }
 
-/**
- * 读模块回执：判断 Canopus 模块装没装。
- *
- * 回调参数：{ ok: boolean, text: string, uri: string, tried: number }
- * ok=true 只代表「读到了文件」，内容不作为契约（模块可能改字段）；
- * 真正要判断的东西只有一件——文件在不在。
- *
- * 候选顺序（1.0.1 起）：
- *   0. **我们最近一次写成功的那个目录** —— 模块就写在它读到课表的那个目录，
- *      也就是这里，所以这条命中率最高，而且天然适配两套 internal:// 映射；
- *   1.. 静态候选表（internal://files|cache|tmp|mass + 四个 /data 绝对路径 +
- *      Band 11 的 /data/quickapp/files/<包名>/files）。
- *
- * 注意 readText 的失败回调在「文件不存在」以外（无权限、非法 URI）也会走，
- * 所以全部试完才算未安装，不能第一个失败就下结论。
- */
-function ackUris() {
-  const list = []
-  if (writeDir) list.push(writeDir + '/nexio_alert_ack.json')
-  for (let i = 0; i < ACK_URIS.length; i++) {
-    if (list.indexOf(ACK_URIS[i]) < 0) list.push(ACK_URIS[i])
-  }
-  return list
-}
-
-function readAck(cb) {
-  const api = fileApi()
-  const uris = ackUris()
-  const done = function (result) {
-    if (typeof cb === 'function') cb(result)
-  }
-  if (!api || typeof api.readText !== 'function') {
-    done({ ok: false, text: '', uri: '', tried: 0, err: '无 readText' })
-    return
-  }
-  let index = 0
-  const next = function () {
-    if (index >= uris.length) {
-      done({ ok: false, text: '', uri: '', tried: uris.length, err: '候选都试过了，没有回执' })
-      return
-    }
-    const uri = uris[index]
-    index += 1
-    try {
-      api.readText({
-        uri: uri,
-        success: function (text) {
-          done({ ok: true, text: String(text == null ? '' : text), uri: uri, tried: index, err: '' })
-        },
-        fail: function () {
-          next()
-        }
-      })
-    } catch (e) {
-      next()
-    }
-  }
-  next()
-}
-
 export default {
   writeSchedule: writeSchedule,
   writeSummary: writeSummary,
@@ -387,12 +304,10 @@ export default {
   removeExports: removeExports,
   loadRemindSwitch: loadRemindSwitch,
   saveRemindSwitch: saveRemindSwitch,
-  readAck: readAck,
   SCHEDULE_URIS: SCHEDULE_URIS,
   SUMMARY_URIS: SUMMARY_URIS,
-  ACK_URIS: ACK_URIS,
   REMIND_KEY: REMIND_KEY,
   getLastResult: function () { return lastResult },
-  /** 最近一次写成功的目录（诊断用：模块把回执写在同一个目录） */
+  /** 最近一次写成功的目录（读回校验用） */
   getWriteDir: function () { return writeDir }
 }

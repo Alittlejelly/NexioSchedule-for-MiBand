@@ -104,8 +104,9 @@
            位置照设计稿：连接状态卡之后、如何使用之前。
            开关是自绘的（div 轨道 + div 圆钮），不用 <switch> 组件 ——
            设计稿给了 82x42 轨道 / 33 圆钮和蓝白两套配色，组件改不到这个尺寸。
-           模块没装时卡片加高 25px 并多一行红字「请安装Nexio_Alert」，
-           此时开关恒为关、点了不响应（没有模块，写了摘要也没人读）。 -->
+           不做「模块装没装」的检测：读回执受文件分区映射影响，
+           判不准反而误导用户（明明在跑却显示未安装、开关还被灰掉）。
+           开关一律可点，打开就写摘要；装没装由模块自己的界面说了算。 -->
       <div class="sec-wrap">
         <text class="section-label">通知开关</text>
       </div>
@@ -114,7 +115,6 @@
         <div class="{{swTrackCls}}">
           <div class="{{swKnobCls}}"></div>
         </div>
-        <text class="sw-hint" if="{{swHint}}">请安装Nexio_Alert</text>
       </div>
 
       <!-- 如何使用：紧跟主动通知开关（先看连没连上、能不能开提醒，再看怎么连）。
@@ -319,13 +319,8 @@ export default {
        最近一次摘要写入的文本不再显示在页面上（设计稿删掉了日志行），
        只留在 sync 内部与 console 里供排查。 */
     remindOn: false,
-    /* 主动通知开关的三种运行时 class（自绘开关，见模板那一块）：
-       模块没装 -> 卡片加高 + 红字 + 灰钮；装了 -> 按开关态切蓝/灰。
-       modChecked 单独记：还没探完时按「已安装」显示，避免每次打开都先
-       闪一下「请安装 Nexio_Alert」（Band 11 上文件分区就绪慢，首探必失败）。 */
-    modChecked: false,
-    modMissing: false,
-    swHint: false,
+    /* 主动通知开关的运行时 class（自绘开关，见模板那一块）：
+       不再检测模块装没装，只有「关 / 开」两态。 */
     swCardCls: 'card sw-card',
     swTrackCls: 'sw-track',
     swKnobCls: 'sw-knob sw-knob-off',
@@ -388,8 +383,6 @@ export default {
     })
     sync.init()
     this.probePlatform()
-    // 模块回执：读完会 notify()，refreshDiagnostics 里取 modMissing
-    this.probeModuleLater()
     // 冷启动本地缓存异步恢复中：照常渲染（头部日期/时钟立即出现），
     // 但用 bootPending 抑制空态与概览文案，避免闪"请连接手机"/闪错误概览。
     this.bootPending = sync.isCachePending()
@@ -406,8 +399,6 @@ export default {
     this.bootPending = sync.isCachePending()
     this.refreshHome()
     this.refreshDiagnostics()
-    // 进关于页/回前台都重探一次：模块可能刚装、也可能刚卸
-    this.probeModuleLater()
     // onHide 里停掉的 60s 刷新与 5 分钟轮询，回到前台恢复（定时器可能已被清空，重建）
     if (!this._refreshTimer) {
       this._refreshTimer = setInterval(() => {
@@ -434,7 +425,6 @@ export default {
       this._refreshTimer = null
     }
     /* 回前台会重新探，把离场前排队的几次重试清掉 */
-    this.clearModTimers()
     this._touchActive = false
     sync.pausePolling()
   },
@@ -443,7 +433,6 @@ export default {
       clearInterval(this._refreshTimer)
       this._refreshTimer = null
     }
-    this.clearModTimers()
     if (this.unsubscribe) {
       this.unsubscribe()
       this.unsubscribe = null
@@ -458,52 +447,10 @@ export default {
     }
   },
   /**
-   * 探模块回执，并补几次重试。
-   *
-   * 为什么不能只探一次：Band 11 上刚打开快应用时文件分区还没就绪，
-   * 第一次 readText 必然失败，等同步写完文件之后再探就有了
-   * （真机现象：刚打开显示「请安装」，过一会儿自己变成已安装；
-   *   而每次重新打开又从头来一遍）。
-   * 所以首探之后 1.5s / 4s / 9s 各补一次，与「没探过按已安装显示」
-   * 配合，用户不会再看到那个错的红字。
-   */
-  probeModuleLater() {
-    this.clearModTimers()
-    /* 探测失败绝不能把页面带崩：整块包一层，出任何异常就当「没探过」，
-       界面照旧显示（按已安装），只是没有红字提示。 */
-    try {
-      sync.probeModule()
-    } catch (e) {
-      console.log('[page] probeModule failed: ' + e)
-    }
-    if (typeof setTimeout !== 'function') return
-    /* 只在「还没探到 / 探到没装」时才补探：正常装了的话第一次就够，
-       每次 readText 都要过一遍 JS 桥，探太多次在慢设备上会拖住渲染。 */
-    this._modTimers = [
-      setTimeout(() => {
-        try {
-          if (!this.modChecked || this.modMissing) sync.probeModule()
-        } catch (e) { /* 探测不该影响页面 */ }
-      }, 1500),
-      setTimeout(() => {
-        try {
-          if (!this.modChecked || this.modMissing) sync.probeModule()
-        } catch (e) { /* 同上 */ }
-      }, 5000)
-    ]
-  },
-  clearModTimers() {
-    if (!this._modTimers) return
-    for (let i = 0; i < this._modTimers.length; i++) {
-      try { clearTimeout(this._modTimers[i]) } catch (e) { /* 已执行完 */ }
-    }
-    this._modTimers = null
-  },  /**
    * 主动通知开关：点整张卡就切（轨道只有 82x42，指头按不准）。
-   * 模块没装时不动 —— 写了摘要也没人读，别给假反馈。
+   * 不检测模块装没装，任何时候都允许切。
    */
   onTapRemind() {
-    if (this.swHint) return
     const on = !this.remindOn
     this.remindOn = on
     this.applySwitchCls()
@@ -512,15 +459,12 @@ export default {
     })
   },
   /**
-   * 把开关的三种状态翻译成 class（Vela 的三元表达式在模板里不可靠，
-   * 统一在这里算好，模板只绑字段）。
-   * 注意「没探过」不等于「没装」：只有探完且确实没有回执才灰掉。
+   * 把开关状态翻译成 class（Vela 的三元表达式在模板里不可靠，
+   * 统一在这里算好，模板只绑字段）。只有「关 / 开」两态。
    */
   applySwitchCls() {
-    const miss = !!this.modChecked && !!this.modMissing
-    const on = !miss && !!this.remindOn
-    this.swHint = miss
-    this.swCardCls = miss ? 'card sw-card sw-miss' : 'card sw-card'
+    const on = !!this.remindOn
+    this.swCardCls = 'card sw-card'
     this.swTrackCls = on ? 'sw-track sw-track-on' : 'sw-track'
     this.swKnobCls = on ? 'sw-knob sw-knob-on' : 'sw-knob sw-knob-off'
   },
@@ -535,11 +479,8 @@ export default {
   refreshDiagnostics() {
     const s = sync.getStatus()
     const on = !!s.ready
-    /* 主动通知开关：状态由 sync 持有；模块装没装决定它能不能点。
-       没装时强制显示为关（设计稿「未安装」样式就是灰钮 + 红字）。 */
+    /* 主动通知开关：状态由 sync 持有，只有关/开两态 */
     this.remindOn = !!s.remindOn
-    this.modChecked = !!s.modChecked
-    this.modMissing = !!s.modMissing
     this.applySwitchCls()
     this.diagStatus = on ? '手机已连接' : '手机未连接'
     this.diagTime = s.lastAt ? util.formatClock(new Date(s.lastAt)) : '--:--'
@@ -1815,11 +1756,6 @@ export default {
     overflow: visible;
   }
 
-  /* 未安装 Nexio_Alert：卡片加高 25px，多出来的空间给红字提示行 */
-  .sw-miss {
-    height: 97px;
-  }
-
   /* 标题「主动通知」：设计稿墨迹 @ (22, 381)，卡片原点 (4, 359) -> 卡内 (18, 22) */
   .sw-label {
     position: absolute;
@@ -1865,15 +1801,5 @@ export default {
   .sw-knob-on {
     left: 43px;
     background-color: #ffffff;
-  }
-
-  /* 未安装提示：设计稿文字框 @ (18, 59) 卡内坐标，20px 红字 #FF4747 */
-  .sw-hint {
-    position: absolute;
-    left: 18px;
-    top: 57px;
-    font-size: 20px;
-    color: #ff4747;
-    lines: 1;
   }
 </style>
