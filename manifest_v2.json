@@ -33,10 +33,14 @@
   ],
   "downloads": {
     "xmb10p": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -72,10 +76,14 @@
       ]
     },
     "xmb10": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -111,10 +119,14 @@
       ]
     },
     "xmb11": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -150,10 +162,14 @@
       ]
     },
     "xmb10nfc": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -189,10 +205,14 @@
       ]
     },
     "xmb11nfc": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -228,10 +248,14 @@
       ]
     },
     "xmrw5": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -263,10 +287,14 @@
       ]
     },
     "xmrw6": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -298,10 +326,14 @@
       ]
     },
     "xmrw5xring": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "D:\\mimoProject\\Xiaomi Watch"
@@ -333,10 +365,14 @@
       ]
     },
     "xmb9": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmb10.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -368,10 +404,14 @@
       ]
     },
     "xmb9p": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -403,10 +443,14 @@
       ]
     },
     "xmws4xring": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -418,10 +462,14 @@
       ]
     },
     "xmws441": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -433,10 +481,14 @@
       ]
     },
     "xmws4": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -448,10 +500,14 @@
       ]
     },
     "xmws541": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
@@ -463,10 +519,14 @@
       ]
     },
     "xmws5": {
-      "version": "2.0.7-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.7-release-xmws4xring.rpk",
-      "versionCode": 207,
+      "version": "2.0.8-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
+      "versionCode": 208,
       "updatelogs": [
+        {
+          "version": "2.0.8-release",
+          "content": "1.修复主动通知无法打开的BUG"
+        },
         {
           "version": "2.0.7-release",
           "content": "1.新增对于Nexio_Alert的支持（目前仅支持MI Band 10 Pro 、MI Band 11/11NFC）"
