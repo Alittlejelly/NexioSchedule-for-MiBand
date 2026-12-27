@@ -29,14 +29,23 @@
       "title": "Neixo课程表手机端",
       "url": "https://haozai000.github.io/NexioSchedule/",
       "icon": "browser"
+    },
+    {
+      "title": "自主通知模块Nexio Alert",
+      "url": "https://abox.run/open?source=resv2&id=nexio_alert&provider=OfficialV2",
+      "icon": "link"
     }
   ],
   "downloads": {
     "xmb10p": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -76,10 +85,14 @@
       ]
     },
     "xmb10": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -119,10 +132,14 @@
       ]
     },
     "xmb11": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -162,10 +179,14 @@
       ]
     },
     "xmb10nfc": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -205,10 +226,14 @@
       ]
     },
     "xmb11nfc": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -248,10 +273,14 @@
       ]
     },
     "xmrw5": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -287,10 +316,14 @@
       ]
     },
     "xmrw6": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -326,10 +359,14 @@
       ]
     },
     "xmrw5xring": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -365,10 +402,14 @@
       ]
     },
     "xmb9": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmb10.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -404,10 +445,14 @@
       ]
     },
     "xmb9p": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -443,10 +488,14 @@
       ]
     },
     "xmws4xring": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -462,10 +511,14 @@
       ]
     },
     "xmws441": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -481,10 +534,14 @@
       ]
     },
     "xmws4": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -500,10 +557,14 @@
       ]
     },
     "xmws541": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
@@ -519,10 +580,14 @@
       ]
     },
     "xmws5": {
-      "version": "2.0.8-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.8-release-xmws4xring.rpk",
-      "versionCode": 208,
+      "version": "2.0.9-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
+      "versionCode": 209,
       "updatelogs": [
+        {
+          "version": "2.0.9-release",
+          "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
+        },
         {
           "version": "2.0.8-release",
           "content": "1.修复主动通知无法打开的BUG"
