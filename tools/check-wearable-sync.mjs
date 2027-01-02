@@ -212,7 +212,7 @@ async function loadProject(src) {
     .replace(/from '@system\.storage'/g, "from './__stub-storage.js'")
     .replace(/from '@system\.prompt'/g, "from './__stub-prompt.js'")
     .replace(/from '\.\/([A-Za-z0-9_-]+)'/g, "from './$1.js'")
-  for (const f of ['schedule.js', 'util.js', 'sync.js']) {
+  for (const f of ['schedule.js', 'util.js', 'export_file.js', 'sync.js']) {
     fs.writeFileSync(path.join(dir, f), rewrite(fs.readFileSync(path.join(src, f), 'utf8')))
   }
   const load = async (f) => (await import(pathToFileURL(path.join(dir, f)).href)).default
@@ -370,6 +370,89 @@ for (const p of PROJECTS) {
     const bad = await loadProject(p.src)
     const rBad = bad.sync.handlePhoneMessage({ protocol: 'other.protocol', version: 4, action: 'replace', courses: [] })
     check('protocol 不符被拒绝', rBad.ok === false, rBad.ok ? '竟然接受' : rBad.error)
+  }
+
+  // ---- 7.5 特殊课程（specialBlocks）+ 考试日程（exams，协议 v4.4）----
+  // 回归：手机端 WatchPayload 曾不下发 specialBlocks，手环 normalizePayload 也没把它
+  // 放进 payload —— 即便手机推了也会在这一步丢掉，apply/缓存/导出跟着全空。
+  {
+    const SPECIAL_BLOCKS = [
+      { id: 1, name: '早读', startTime: '07:30', endTime: '08:00', items: [{ id: 11, name: '早读', startDay: 1, endDay: 5 }] },
+      {
+        id: 2,
+        name: '大课间',
+        startTime: '09:30',
+        endTime: '09:50',
+        items: [{ id: 21, name: '周一升旗', startDay: 1, endDay: 1 }, { id: 22, name: '', startDay: 3, endDay: 3 }]
+      },
+      // 星期安排已取消：无安排的块按「每天生效」处理（与手机课程表页横带一致）
+      { id: 3, name: '无安排每天生效', startTime: '12:00', endTime: '12:10', items: [] }
+    ]
+    const withSpecials = Object.assign({}, payloadFull(), {
+      version: 4.4,
+      specialBlocks: SPECIAL_BLOCKS,
+      // 落在调休放假日（10-06 假期）的考试：假期日课程清空，但考试必须照常显示
+      exams: [
+        { id: 'ex1', date: '2026-10-06', name: '假期里的考试', startTime: '10:00', endTime: '11:00', location: '考场1', seat: '', courseId: '', courseName: '' }
+      ]
+    })
+    globalThis.__store = {}
+    const sp = await loadProject(p.src)
+    sp.sync.init()
+    await new Promise((r) => setTimeout(r, 30))
+    const rsp = sp.sync.handlePhoneMessage(withSpecials)
+    check('接受 v4.4 specialBlocks/exams 并写入手环状态',
+      rsp.ok && sp.schedule.getSpecialBlocks().length === 3 && sp.schedule.getExams().length === 1,
+      rsp.ok ? 'blocks=' + sp.schedule.getSpecialBlocks().length + ' exams=' + sp.schedule.getExams().length : rsp.error)
+
+    // 假期日（10-06 调休放假）课程清空，但考试独立成卡照常显示
+    {
+      const examDay = view(sp.schedule, sp.util, '2026-10-06')
+      const examCourses = examDay.groups.reduce((a, g) => a.concat(g.courses), [])
+      check('假期日考试照常显示（独立成卡，不被假期清空）',
+        courseNames(examDay).join(',') === '假期里的考试' && examCourses[0] && examCourses[0].exam === true,
+        `10/06=[${courseNames(examDay).join(',')}]`)
+    }
+
+    const monNames = courseNames(view(sp.schedule, sp.util, '2026-09-14')).join(',')
+    check('周一：早读/周一升旗并入当天课程并按开始时间排序',
+      monNames === '早读,高等数学,周一升旗,无安排每天生效', `周一=[${monNames}]`)
+
+    const tueNames = courseNames(view(sp.schedule, sp.util, '2026-09-15')).join(',')
+    check('周二：只命中早读，不带周一/周三的块（无安排块每天生效）',
+      tueNames.indexOf('早读') === 0 && tueNames.indexOf('周一升旗') < 0 && tueNames.indexOf('大课间') < 0 &&
+        tueNames.indexOf('无安排每天生效') >= 0,
+      `周二=[${tueNames}]`)
+
+    const wedNames = courseNames(view(sp.schedule, sp.util, '2026-09-16')).join(',')
+    check('周三：安排名为空时回落到块名（大课间）',
+      wedNames.indexOf('大课间') >= 0 && wedNames.indexOf('周一升旗') < 0 &&
+        wedNames.indexOf('无安排每天生效') >= 0, `周三=[${wedNames}]`)
+
+    // 缓存 → 冷启动仍带特殊课程
+    const coldSp = await loadProject(p.src)
+    coldSp.sync.init()
+    await new Promise((r) => setTimeout(r, 30))
+    const coldMon = courseNames(view(coldSp.schedule, coldSp.util, '2026-09-14')).join(',')
+    check('特殊课程随缓存恢复（冷启动仍渲染早读）',
+      coldSp.schedule.getSpecialBlocks().length === 3 && coldMon === '早读,高等数学,周一升旗,无安排每天生效',
+      `blocks=${coldSp.schedule.getSpecialBlocks().length} 周一=[${coldMon}]`)
+
+    // 导出回传（AstroBox 插件）同样带 specialBlocks
+    globalThis.__sent = []
+    sp.sync.handlePhoneMessage({ protocol: 'nexio.schedule', version: 4.3, action: 'export' })
+    const outSp = (globalThis.__sent || [])[0]
+    check('action=export 回包保留 specialBlocks',
+      !!outSp && Array.isArray(outSp.payload.specialBlocks) &&
+        outSp.payload.specialBlocks.length === 3 && outSp.payload.specialBlocks[0].name === '早读',
+      outSp ? JSON.stringify((outSp.payload.specialBlocks || []).map((b) => b.name)) : '无回包')
+
+    // 老包（无 specialBlocks 字段）按「没有特殊课程」处理，不报错
+    const oldSp = await loadProject(p.src)
+    const rOldSp = oldSp.sync.handlePhoneMessage(payloadFull())
+    check('无 specialBlocks 的老包照常接受且特殊课程为空',
+      rOldSp.ok && oldSp.schedule.getSpecialBlocks().length === 0,
+      rOldSp.ok ? 'blocks=' + oldSp.schedule.getSpecialBlocks().length : rOldSp.error)
   }
 
   // ---- 8. 缓存放了几天再恢复：周次不能冻结在推送那周 ----

@@ -1,5 +1,71 @@
 # 更新日志
 
+## 2.0.10-release / versionCode 2010（2027-01-02，特殊课程与考试日程同步 + 三色徽标）
+
+> 三端（Pro / 胶囊屏 MI Band / 手表 Xiaomi Watch）统一 **2.0.10-release / 2010**，
+> 配套手机端 v4.3 / v4.4 整表推送（`specialBlocks` / `exams`）。
+
+**协议（手机端 → 手环）**
+
+- `PROTOCOL_VERSION` 4 → **4.4**，`KNOWN_FIELDS` 补 `specialBlocks` / `exams`。
+- **v4.3 `specialBlocks`**：作息里的特殊课程（早读、大课间、晚自习等），字段 `{ id, name, startTime, endTime, items[] }`。
+  `normalizePayload` 原样透传（不再在入口丢掉），`compactForCache` / `buildExportMessage` / `CLEAR` 一并处理。
+- **v4.4 `exams`**：考试日程，字段 `{ id, date, name, startTime, endTime, location, seat, courseId, courseName }`。
+  带 `courseId` 且当天在课 → 对应课程卡片右上角挂「考」；未关联或当天无该课 → 独立成卡（时间 + 地点 / 座位）。
+- 假期日与无课日照常显示考试。
+
+**卡片**
+
+- 右上角徽标统一配色：特殊课程「特」黄色 `#FFD633`、考试「考」蓝色 `#6CAFFF`、调休「调」绿色 `#7EE08A`；
+  同卡同时有「调」和「考」时由 `.card-swap-l` 左移避让（right 68px）。
+- 特殊课程「无星期安排」按每天生效（与手机端横带一致）。
+
+**诊断**
+
+- `applied` 审计行补 `特=` / `试=`；`auditToday` 补 `特= 今日特= 试今天=`。
+
+**其它**
+
+- 版本 2.0.10-release / versionCode 2010；应用图标更新。
+- `tools/check-wearable-sync.mjs` 补特殊课程 / 考试回归断言。
+
+## 2.0.9-release / versionCode 209（2026-12-27，分片进度三端统一 + 切日修复）
+
+> 三个工程（Pro / 胶囊屏 MI Band / 手表 Xiaomi Watch）统一用 **2.0.9-release / 209**。
+> 手机端一直在按 `chunk: true` 给三端发分片，本版把「收片实现 + 进度可见」对齐，
+> 不是新生效的能力。
+
+**修复：有课的那天翻不过去**
+
+- 某天有课时横向滑动不切日、页面停在前一天，滑到无课日才动 —— 看起来像手势失灵。
+- 根因：`src/pages/index/index.ux` 的 `buildDay()` 里写的是 `isSwap: !!day`，
+  而 `day` 不在该函数作用域内（它只是 `this.day` 的名字）。有课 → `groups` 非空 →
+  循环执行 → 抛 `ReferenceError: day is not defined` → 整个 `refreshHome()` 中断
+  （无 try/catch）→ `this.day` 没被赋值 → 停在上一天。无课日 `groups` 为空、循环不执行，
+  所以只有「有课的天」坏。改读 `vm.isSwap`（唯一来源 `src/common/schedule.js` 的
+  `isWorkSwapDate()`）。
+
+**修复：载入失败不再伪装成手势问题**
+
+- `refreshHome()` 包 try/catch：出错时写审计 `render-fail <msg>`，并渲染
+  `buildFallbackDay()` 的空态「页面载入出错 / 请重新进入应用」。
+- 刻意**不保留旧帧**：留旧帧会把代码错误伪装成「滑不动」，正是这次排查最费时间的地方；
+  换成空态既证明切日已生效，配合 `render-fail` 日志一行就能定位。
+
+**分片接收**
+
+- `src/common/sync.js`：`acceptChunk()` 入口先 `sweepChunks()`。`sweepChunks()` 与
+  `CHUNK_TIMEOUT_MS = 6000` 一直在，但**从来没有调用点** —— 断在半包上的链没人清，
+  状态卡会一直亮「正在接收课表」，6 秒超时形同死代码。现在三端都在收片入口和页面
+  `onShow` 各扫一次。
+- 关于页诊断区收片时显示「正在接收课表 · 第 i/n 片」，收完自动复位；
+  收片时 `ready` 可能还是上次的 true，不能只显示「已连接手机」。
+
+**侧滑回桌面**
+
+- `EDGE_W` 6px → **22px**（`.sys-back-edge` 同步加宽）。6px 让返回手势几乎摸不到；
+  代价是贴左缘起手的横滑不再翻日 —— 贴边起手本来也不该算翻日。
+
 ## 2.0.7-release / versionCode 207（2026-12-11，关于页按新设计稿改版 + 「未安装」状态）
 
 > 版本号 2.0.7 / 207。比之前装过的 2.1.x 低，装机前先卸旧版、重启，避免降级覆盖卡住。

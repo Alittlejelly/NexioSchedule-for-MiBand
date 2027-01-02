@@ -10,7 +10,7 @@
  * ---------------------------------------------------------------------------
  * {
  *   "protocol": "nexio.schedule",
- *   "version": 4.1,                     // 手机端 WatchPayload.VERSION；手环对 4.x 一律宽容
+ *   "version": 4.3,                     // 手机端 WatchPayload.VERSION；手环对 4.x 一律宽容
  *   "action": "replace",                 // replace=整表覆盖 | clear=清空
  *   "sentAt": 1760000000000,             // 手机组包时刻（周次校准基准，见 applyPayload）
  *   "schedule_name": "默认课表",
@@ -18,7 +18,11 @@
  *     "class_start_time": "2026/09/13",  // 开学日（手环据此推算任意日期的教学周）
  *     "current_week": 4,                 // 推送时刻的教学周（校准调休合并周偏移）
  *     "total_weeks": 18,
- *     "morning_sections": 6, "afternoon_sections": 5, "evening_sections": 3
+ *     "morning_sections": 6, "afternoon_sections": 5, "evening_sections": 3,
+ *     "pre_class_reminder_minutes": 20,  // 课前提醒提前量（手机设置，缺省 20）
+ *     "pre_class_reminder": true,        // v4.2：课前提醒总开关（缺字段=不限制）
+ *     "pre_class_reminder_start_section": 1,  // v4.2：提醒起始节（<=1 表示不限）
+ *     "pre_class_reminder_end_section": 0     // v4.2：提醒结束节（0 表示不限）
  *   },
  *   "times": { "morning": {"1":"08:00-08:40", ...}, "afternoon": {...}, "evening": {...} },
  *   "courses": [
@@ -26,6 +30,10 @@
  *       "startWeek":2, "endWeek":12, "weekType":0, "selectedWeeks":[],
  *       "isCustomTime":false, "customStartTime":"", "customEndTime":"",
  *       "location":"A101", "teacher":"张老师" }
+ *   ],
+ *   "specialBlocks": [                  // v4.3：作息里的无编号特殊时段（早读/眼保健操等，可缺省）
+ *     { "id":1, "name":"早读", "startTime":"07:30", "endTime":"08:00",
+ *       "items":[{ "id":11, "name":"早读", "startDay":1, "endDay":5 }] }
  *   ],
  *   "holidays": [
  *     { "date":"2026-10-01", "endDate":"2026-10-07", "name":"国庆节", "type":0,
@@ -38,6 +46,15 @@
  *       "workswap":false, "holidayName":"国庆节", "courses":[] }
  *   ]
  * }
+ *
+ * 分片（v4.1，手机端 WearableScheduleSync 在整包 > 16 KB 时启用）：
+ * 上面的整表会被手机按 UTF-8 切成 ≤3 KB 的段，每段一条消息，串行发出：
+ *   { "protocol":"nexio.schedule", "action":"chunk",
+ *     "chunk": { "id":"c1a2b3", "i":0, "n":7, "total":21345 },
+ *     "text":"<该段原文，不是 JSON>" }
+ * 手环按 id 攒齐 n 片、按 i 拼回原文，再当整表解析（见「分片接收」一节）。
+ * 因为正常课表 20–30 KB 必然超过 16 KB，真实用户的每一次推送基本都是分片 ——
+ * 手环侧认不认这个 action，直接决定「大课表装不装得进来」。
  *
  * 字段语义：
  *   - dayOfWeek 1=周一 .. 7=周日（手机域）；手环内部 0=周日 .. 6=周六，
@@ -57,11 +74,16 @@
  *
  * 兼容性：旧协议的按周分桶（v1/v2）、按日期直推（v3）路径已全部移除。
  * 收到没有 courses 数组的包会明确拒绝，不再降级解析 —— 请与新版 APK 一起上线。
- * version 只做诊断：手机发 4.1（多了 overrides），手环按整表结构解析，不因版本号拒包。
+ * version 只做诊断：手机发 4.3（多了 overrides、会走分片，v4.2 起 settings 再多
+ * 课前提醒三项，v4.3 起顶层再多 specialBlocks），手环按整表结构解析，
+ * 不因版本号拒包（normalizePayload 只比对 4 / 0 两个值做日志，不拦）。
  *
  * 手机端主动要数据（手动接口；手机端 WearableScheduleSync 收到 action=request
  * 就整包推送，它只校验 protocol / action）：
- * { "protocol": "nexio.schedule", "version": 4, "action": "request", "reason": "manual" }
+ * { "protocol": "nexio.schedule", "version": 4.3, "action": "request",
+ *   "reason": "manual", "chunk": true }
+ * 其中 chunk:true 声明手环会收分片，手机端记进 receiverChunkCapable 供排障；
+ * 它不改变发送方式（手机端对 >16 KB 的包一律分片），只是让排障能分辨手环新旧。
  *
  * 反方向：对端要手环手上的数据（AstroBox 插件「从手环获取课表」）。
  * 对端发 { "protocol": "nexio.schedule", "version": 4, "action": "export" }，
@@ -98,8 +120,23 @@ import util from './util'
 import exportFile from './export_file'
 
 const PROTOCOL = 'nexio.schedule'
-/** 向手机端发请求时带的协议版本 */
-const PROTOCOL_VERSION = 4
+/**
+ * 向手机端发请求时带的协议版本。
+ *
+ * 4 → 4.1 不是手环侧的解析变化（整表结构从 v4.0 起就没动过），而是声明
+ * 「本 rpk 能收分片」：手机端 WearableScheduleSync 见 16 KB 以上就按
+ * action=chunk 切片发，而分片接收这一侧只有 4.1 起才有（见 chunk 一节）。
+ * 手机端目前不按这个号挑发送方式（它只看 request 里的 chunk 标志），
+ * 升号是为了让排障日志能一眼分辨手环是新版还是旧版。
+ * 4.1 → 4.2 同理不是解析变化，而是声明「本 rpk 认课前提醒的三项设置」
+ * （pre_class_reminder / _start_section / _end_section）：老 APK 不下发这三项，
+ * 手环按「不限制」处理，不会因为升级反而丢提醒。
+ * 4.2 → 4.3 同理，声明「本 rpk 认顶层 specialBlocks（无编号特殊时段）」：
+ * 老 APK 不下发时手环按「没有特殊课程」处理，不会报错。
+ * 4.3 → 4.4 同理，声明「本 rpk 认顶层 exams（考试日程）」：
+ * 老 APK 不下发时手环按「没有考试」处理，不会报错。
+ */
+const PROTOCOL_VERSION = 4.4
 /** 本地缓存的内部版本号（缓存由本模块写入，格式自保证） */
 const CACHE_VERSION = 0
 /**
@@ -113,6 +150,12 @@ const ACTION = {
   REPLACE: 'replace',
   CLEAR: 'clear',
   REQUEST: 'request',
+  /**
+   * 分片：手机端整包超过 16 KB 时（正常课表都在这之上），把 JSON 按 UTF-8
+   * 切成 3 KB 一片分多条发出，手环按 chunk.id 攒齐再交给 normalizePayload。
+   * 见下面「分片接收」一节 —— 收不到这个 action 就等于大课表一张都装不进来。
+   */
+  CHUNK: 'chunk',
   /**
    * 导出：对端（AstroBox 插件「从手环获取课表」）要手环里缓存的整表。
    * 收：{ protocol, action:'export', reason, sentAt }
@@ -207,6 +250,87 @@ function diagHintOf(code) {
   return DIAG_HINT[code] || (code > 0 ? '连接异常（' + code + '）' : '')
 }
 
+/* ---------------------------------------------------------------------------
+ * 传输审计：手环端唯一的可视化排障入口。
+ *
+ * 手机端 sendMessage 失败时只回一句 sendMessage failed，到位没到位只能看这里：
+ * handleMessageEvent 的 onmessage、handlePhoneMessage 的 recv/applied/reject、
+ * 以及 today 的逐日裁决证据都由它记一行，传输出错页直接显示。
+ * ------------------------------------------------------------------------- */
+const AUDIT_KEEP = 20
+let auditLines = []
+
+/**
+ * 传输审计：只做「最近发生了什么」的内存环形缓冲，供传输出错页展示。
+ * 不写 console（手环上只能靠 debugger 看到）、也不落盘 —— 用户反馈时看到的就是这份。
+ */
+function audit(event, detail) {
+  const line = xferClock() + ' ' + event + (detail ? ' ' + String(detail).slice(0, 160) : '')
+  auditLines.push(line)
+  if (auditLines.length > AUDIT_KEEP) auditLines.shift()
+  return line
+}
+
+/** 审计缓冲的只读副本（最近 AUDIT_KEEP 条）。 */
+function getAuditLog() {
+  return auditLines.slice(-AUDIT_KEEP)
+}
+
+/**
+ * 记一条「今天为什么没课」的判定证据。
+ *
+ * 手机上显示有课、手环却是「没有课程啦」时，光看 recv/applied 只能证明包到了，
+ * 判断不出是哪一环把课程筛掉的 —— 这里把当天的关键中间量一次性打出来：
+ *   week   最终用于查课的教学周（0 = 算不出来，此时一定没课）
+ *   day    实际使用的星期 key（resolveDisplayDayKey 的结果，-1 = 无效）
+ *   total  已落库的课程总数（0 = 这一包是空表）
+ *   dow    当天星期几的课有几门（未按周次过滤，用来区分「没排课」与「周次不符」）
+ *   ov     当天是否有手机下发的逐日裁决（有则一切以它为准）
+ *   sw     是否调休补班日
+ *
+ * ⚠️ 取不到某个量时一律写 `?` 而不是 0 / -1：早期版本用 `?: 0` 兜底，
+ * 结果「函数没导出」被记成「周次算不出来」，把排查带偏了一整轮。
+ */
+function auditToday(tag) {
+  try {
+    const now = new Date()
+    const has = (name) => typeof schedule[name] === 'function'
+    const week = has('lookupWeekFor') ? schedule.lookupWeekFor(now) : '?'
+    const day = has('resolveDisplayDayKey') ? schedule.resolveDisplayDayKey(now) : '?'
+    const st = has('getFullStats') ? schedule.getFullStats() : null
+    const dow = has('countCoursesOnDay') ? schedule.countCoursesOnDay(now) : '?'
+    /* 特殊课程 / 考试：块数 + 今天命中情况，用于分辨「包里没带」与「带了但今天没命中」 */
+    let spCount = '?'
+    let spToday = '?'
+    if (has('getSpecialBlocks')) {
+      const blocks = schedule.getSpecialBlocks() || []
+      const wd = now.getDay() === 0 ? 7 : now.getDay()
+      spCount = blocks.length
+      spToday = blocks.reduce(function (n, b) {
+        const items = b && b.items ? b.items : []
+        for (let i = 0; i < items.length; i++) {
+          if (wd >= items[i].startDay && wd <= items[i].endDay) return n + 1
+        }
+        return n
+      }, 0)
+    }
+    audit(tag,
+      'week=' + week +
+      ' day=' + day +
+      ' 总课=' + (st ? st.courses : '?') +
+      ' 今日排课=' + dow +
+      ' 特=' + spCount +
+      ' 今日特=' + spToday +
+      ' 试今天=' + (has('hasExamOn') ? (schedule.hasExamOn(now) ? 1 : 0) : '?') +
+      ' 学期起点=' + (st && st.semesterStart ? st.semesterStart : 'none') +
+      ' 周偏移=' + (st ? st.weekOffset : '?') +
+      ' ov=' + (has('hasOverrideOn') ? (schedule.hasOverrideOn(now) ? 1 : 0) : '?') +
+      ' sw=' + (has('isWorkSwapDate') ? (schedule.isWorkSwapDate(now) ? 1 : 0) : '?'))
+  } catch (e) {
+    audit(tag, 'probe fail ' + (e && e.message))
+  }
+}
+
 /**
  * 通道接通时提示一次「已连接手机」；重复触发（onopen 与 getReadyState 都报告就绪）不重复弹。
  *
@@ -220,7 +344,6 @@ function notifyConnected() {
   try {
     prompt.showToast({ message: '已连接手机', duration: 2000 })
   } catch (e) {
-    console.log('[sync] showToast fail', e)
   }
 }
 
@@ -229,7 +352,6 @@ function notify() {
     try {
       listeners[i]()
     } catch (e) {
-      console.log('[sync] listener error', e)
     }
   }
 }
@@ -266,7 +388,6 @@ function diagnose(force) {
         const changed = code !== diagCode
         diagCode = code
         diagHint = diagHintOf(code)
-        console.log('[sync] diagnosis=' + code + ' ' + diagHint)
         // 错误页正亮着：报错那一刻 diagnosis 往往还没回来（异步 + 3s 超时），
         // 结果到了就把它补进日志，让人看到「连接超时，检查配对」这类原因。
         if (xferError) {
@@ -278,13 +399,11 @@ function diagnose(force) {
         if (changed) notify()
       },
       fail: function (data, code) {
-        console.log('[sync] diagnosis fail ' + code)
         diagCode = -1
         diagHint = ''
       }
     })
   } catch (e) {
-    console.log('[sync] diagnosis error', e)
   }
 }
 
@@ -312,7 +431,6 @@ function pollReadyState(attempt) {
             ready = true
             diagCode = 0
             diagHint = ''
-            console.log('[sync] ready via poll, attempt=' + (attempt + 1))
             notifyConnected()
             requestSync('ready-poll', true)
             startPolling()
@@ -419,7 +537,7 @@ function normalizePayload(raw) {
   /** 诊断用：手机原始 payload 里出现了哪些已知字段 */
   const KNOWN_FIELDS = [
     'protocol', 'version', 'action', 'courses', 'settings', 'times', 'holidays',
-    'current_week', 'class_start_time', 'total_weeks', 'schedule_name'
+    'current_week', 'class_start_time', 'total_weeks', 'schedule_name', 'overrides', 'specialBlocks', 'exams'
   ]
   const present = []
   const unknownNames = []
@@ -477,11 +595,10 @@ function normalizePayload(raw) {
       version: version
     }
   }
-  if (version !== PROTOCOL_VERSION && version !== CACHE_VERSION) {
-    // 有 courses 但仍提示版本异常：仍按整表解析（结构自描述），只是留个诊断记录。
-    // CACHE_VERSION 是本模块写缓存时标记的内部版本，不是异常。
-    console.log('[sync] unexpected version ' + version + '，按 v4 整表结构解析')
-  }
+  /* 版本号只用于诊断：手环认的是「有没有 courses 数组」，不是版本号。
+     手机端 4.1（多了 overrides、会走分片）与老 4.0 的整表结构完全一致，
+     所以这里既不拒包也不改写 —— 曾经留过一个空的 if 分支，既没日志也没行为，
+     读代码的人会以为漏了处理；不宽容的地方已经在上面用 code 明确报出去了。 */
 
   const st = isPlainObject(parsed.settings) ? parsed.settings : {}
 
@@ -509,7 +626,14 @@ function normalizePayload(raw) {
       courses: parsed.courses,
       settings: st,
       times: isPlainObject(parsed.times) ? parsed.times : {},
-      overrides: Array.isArray(parsed.overrides) ? parsed.overrides : []
+      overrides: Array.isArray(parsed.overrides) ? parsed.overrides : [],
+      /* v4.3 特殊课程（早读/大课间等）：手机端挂在作息上，顶层 specialBlocks 下发；
+         老 APK 没有该字段 → 空数组。这里必须原样透传，否则 applyPayload 的
+         setSpecialBlocks、缓存 compactForCache、导出 buildExportMessage 全都拿到 undefined。 */
+      specialBlocks: Array.isArray(parsed.specialBlocks) ? parsed.specialBlocks : [],
+      /* v4.4 考试日程：老 APK 缺字段 → 空数组。必须原样透传，
+         否则 applyPayload / compactForCache / 导出全都拿到 undefined。 */
+      exams: Array.isArray(parsed.exams) ? parsed.exams : []
     }
   }
 }
@@ -530,7 +654,9 @@ function compactForCache(payload) {
     courses: payload.courses || [],
     settings: payload.settings || {},
     times: payload.times || {},
-    overrides: payload.overrides || []
+    overrides: payload.overrides || [],
+    specialBlocks: payload.specialBlocks || [],
+    exams: payload.exams || []
   }
 }
 
@@ -560,22 +686,18 @@ function weekAtOf(payload) {
 function publishToModule(payload) {
   if (!payload || payload.action === ACTION.CLEAR) {
     exportFile.removeExports(function (r) {
-      console.log('[sync] 清空后删除导出文件: ' + (r.err || 'ok'))
     })
     return
   }
   try {
     exportFile.writeSchedule(JSON.stringify(compactForCache(payload)), function (r) {
       if (r.ok) {
-        console.log('[sync] 已导出整表: ' + (r.path || '(节流)') + ' ' + r.len + 'B')
       } else {
-        console.log('[sync] 导出整表失败: ' + r.err)
       }
       lastExport = r
       notify()
     })
   } catch (e) {
-    console.log('[sync] 导出整表异常: ' + e)
   }
   /* 课表变了：开关开着就顺手把「今天剩余的课」摘要重写一遍 */
   writeRemindSummary(false)
@@ -631,20 +753,37 @@ function buildSummaryJson() {
   } catch (e) {
     return { ok: false, json: '', count: 0, lead: 0, firstAt: 0, firstName: '', err: '取今日课程失败' }
   }
-  let lead = 15
+  /* 兜底值取 20（与手机端缺省一致）；正常情况下下面会取到 schedule.preClassLeadMinutes() */
+  let lead = 20
   try {
     const l = schedule.preClassLeadMinutes()
     if (l > 0 && l <= 120) lead = l
-  } catch (e) { /* 用缺省 15 */ }
+  } catch (e) { /* 用缺省 20 */ }
+
+  /* 手机端把课前提醒关掉时，摘要里不放任何课 —— 插件据此不再发提醒。
+     摘要仍然照常导出（ok: true），因为对端可能还想拿它显示「今天的课」，
+     空 classes 已经足够表达「没什么要提醒的」。 */
+  /* ⚠️ 变量名用 preRemindOn 而不是 remindOn：模块级还有一个 remindOn 是
+     「摘要文件开关」（setRemindSwitch 写它、导出给页面读），同名会在本函数里
+     把那个开关遮住 —— 以后谁在本函数内读 remindOn 会读成「课前提醒开关」。 */
+  let preRemindOn = true
+  try {
+    preRemindOn = schedule.preClassReminderOn() !== false
+  } catch (e) { /* 取不到就当开着，保持升级前行为 */ }
 
   const nowMs = now.getTime()
   const classes = []
   for (let i = 0; i < list.length; i++) {
     const c = list[i]
+    if (!preRemindOn) continue
     const at = courseStartMs(c.startTime, now)
     if (at <= 0) continue
     /* 只保留「还没开始」的课：正在上的课不再提醒 */
     if (at <= nowMs) continue
+    /* 节次范围：用户在手机上指定「只提醒第 1-4 节」时，范围外的课不进来 */
+    try {
+      if (schedule.shouldRemindCourse(c) === false) continue
+    } catch (e) { /* 判定异常时宁可提醒，不因为一个设置把提醒弄丢 */ }
     classes.push({ at: at, name: c.name || '', loc: c.location || '' })
   }
   classes.sort(function (a, b) { return a.at - b.at })
@@ -670,7 +809,6 @@ function writeRemindSummary(force) {
   if (!remindOn && !force) return
   const built = buildSummaryJson()
   if (!built.ok) {
-    console.log('[sync] 摘要生成失败: ' + (built.err || ''))
     notify()
     return
   }
@@ -693,12 +831,9 @@ function writeRemindSummary(force) {
       } else {
         detail += '\n写失败: ' + (r.err || '') + ' [' + (r.failShort || []).join(',') + ']'
       }
-      if (!r.ok) console.log('[sync] 摘要写入失败 ' + r.err + ' 路径=' + (r.failPaths || []).join(','))
-      else console.log('[sync] 摘要写入成功 ' + okN + ' 处: ' + (r.okPaths || []).join(','))
       notify()
     }, true)
   } catch (e) {
-    console.log('[sync] 摘要写入异常: ' + e)
     notify()
   }
 }
@@ -759,6 +894,7 @@ function applyPayload(payload) {
     schedule.clearWeekState()
     schedule.setDayOverrides([])
     schedule.setHolidays([])
+    schedule.setExams([])
     schedule.setQuote(cachedQuote)
     return
   }
@@ -773,6 +909,9 @@ function applyPayload(payload) {
   })
   schedule.setHolidays(payload.holidays || [])
   schedule.setDayOverrides(payload.overrides || [])
+  schedule.setSpecialBlocks(payload.specialBlocks || [])
+  // v4.4：考试日程按日期直推（payload 没有该字段时归一为空 = 没有考试，与老 APK 兼容）
+  schedule.setExams(payload.exams || [])
   schedule.setQuote(cachedQuote)
 }
 
@@ -843,7 +982,9 @@ function buildExportMessage() {
       times: p.times || {},
       courses: p.courses || [],
       holidays: holidaysToPhone(p.holidays || []),
-      overrides: p.overrides || []
+      overrides: p.overrides || [],
+      specialBlocks: p.specialBlocks || [],
+      exams: p.exams || []
     }
   }
 }
@@ -867,7 +1008,6 @@ function emitExportState() {
     try {
       exportListeners[i](st)
     } catch (e) {
-      console.log('[sync] export listener error ' + e)
     }
   }
 }
@@ -937,7 +1077,6 @@ function onExportState(fn) {
   try {
     fn({ active: exportActive, percent: exportPercent })
   } catch (e) {
-    console.log('[sync] export listener error ' + e)
   }
   return function () {
     const idx = exportListeners.indexOf(fn)
@@ -980,6 +1119,7 @@ const XFER_REASON = {
   empty: '收到一个空包',
   protocol: '协议标记对不上',
   'no-courses': '缺少 courses 数组',
+  chunk: '课表数据没传完',
   request: '手机端一直没有回应'
 }
 
@@ -989,6 +1129,7 @@ const XFER_ADVICE = {
   empty: '重开 Nexio 再推送一次',
   protocol: '两端协议不一致，同步升级',
   'no-courses': '手机端太旧，请升级 Nexio',
+  chunk: '重开 Nexio 再推送一次',
   request: '检查蓝牙配对，重开 Nexio'
 }
 
@@ -1022,7 +1163,6 @@ function emitXferError() {
     try {
       xferErrorListeners[i](st)
     } catch (e) {
-      console.log('[sync] xfer error listener error ' + e)
     }
   }
 }
@@ -1044,7 +1184,6 @@ function reportXferError(info) {
     hint: (info && info.hint) || '',
     lines: buildXferLog({ phase: phase, code: code, version: info && info.version, hint: info && info.hint })
   }
-  console.log('[sync] xfer error: ' + xferError.lines.join(' / '))
   emitXferError()
 }
 
@@ -1073,7 +1212,6 @@ function onXferError(fn) {
   try {
     fn(xferErrorState())
   } catch (e) {
-    console.log('[sync] xfer error listener error ' + e)
   }
   return function () {
     const idx = xferErrorListeners.indexOf(fn)
@@ -1090,7 +1228,6 @@ function onXferError(fn) {
     settled = true
     if (note) {
       lastError = note
-      console.log('[sync] ' + note)
     }
     endExportUi(ok)
   }
@@ -1098,7 +1235,6 @@ function onXferError(fn) {
     connect.send({
       data: body,
       success: function () {
-        console.log('[sync] export sent')
         settle(true)
       },
       fail: function (data, code) {
@@ -1115,7 +1251,6 @@ function onXferError(fn) {
     return true
   } catch (e) {
     lastError = 'export send error ' + e
-    console.log('[sync] ' + lastError)
     return false
   }
 }
@@ -1127,7 +1262,6 @@ function handleExportRequest() {
   const body = buildExportMessage()
   if (!body.ok) {
     lastError = body.error
-    console.log('[sync] export rejected: ' + body.error)
   }
   if (!sendToPeer(body)) {
     endExportUi(false)
@@ -1148,13 +1282,35 @@ function handlePhoneMessage(raw) {
   // 导出请求不是课表数据，先分流：直接丢给 normalizePayload 会被判成
   // 「v4 整表 required（无 courses 数组）」拒掉，对端就只能干等超时
   const probe = parseMessage(raw)
+  /* 到了就记一条：手机日志只能证明「发出去了」，这条才证明「手环收到了」。
+     len 是判断包有没有被截断的第一手证据（手机侧对应 bytes=）。
+     坏 JSON 也走这条 —— 此刻 probe 为 null，action/proto 显示 none 本身就是结论。 */
+  audit('recv', 'len=' + (typeof raw === 'string' ? raw.length : 'obj') +
+    ' action=' + (probe && probe.action ? probe.action : 'none') +
+    ' proto=' + (probe && probe.protocol ? probe.protocol : 'none') +
+    ' ver=' + (probe && probe.version != null ? probe.version : 'none') +
+    (probe && probe.schedule_name ? ' name=' + probe.schedule_name : ''))
   if (probe && probe.action === ACTION.EXPORT) {
     return handleExportRequest()
   }
+  if (probe && probe.action === ACTION.CHUNK) {
+    return acceptChunk(probe)
+  }
+  return applyPhonePayload(raw)
+}
+
+/**
+ * 真正把一包数据落库（整包，或攒齐后的分片拼包都走这里）。
+ *
+ * 从 handlePhoneMessage 拆出来只为让分片收尾复用同一条路径 —— 审计、
+ * 错误页、落库、摘要重写全在一处，两边的行为不会分叉。
+ * @param {string|object} raw 整包 JSON
+ */
+function applyPhonePayload(raw) {
   const result = normalizePayload(raw)
   if (!result.ok) {
     lastError = result.error
-    console.log('[sync] reject payload:', result.error)
+    audit('reject', 'code=' + result.code + ' error=' + result.error)
     // 手机确实把课表推过来了、但手环用不了：这就是「传输课表出错」，
     // 盖上设计稿的错误页，把失败原因和该怎么办摊给用户看
     reportXferError({ phase: 'push', code: result.code, version: result.version, hint: diagHint })
@@ -1176,14 +1332,245 @@ function handlePhoneMessage(raw) {
   // 这包能用：错误页（如果还亮着）收掉，并解除「同类错误静音」
   resolveXferError()
   notify()
-  console.log('[sync] applied rev=' + rev + ' ' + lastShape)
+  /* 真正落地的课表名 —— 与手机侧 packed= 对照，就能确认是不是「推的是 A、手环装的是 B」。
+     这里只打计数不打 shape：shape 里那串字段名有 100+ 字符，手环屏上会折成三四行，
+     而排障真正要看的是「哪张表、几节课、第几周」；字段清单已经在 reject 分支里够了。 */
+  const pl = result.payload
+  const stApplied = pl.settings || {}
+  audit('applied', 'rev=' + rev + ' name=' + (pl.scheduleName || '(none)') +
+    ' 课' + (pl.courses ? pl.courses.length : 0) +
+    ' 周' + (stApplied.current_week != null ? stApplied.current_week : '?') +
+    '/' + (stApplied.total_weeks != null ? stApplied.total_weeks : '?') +
+    ' 调' + (pl.overrides ? pl.overrides.length : 0) +
+    ' 特' + (pl.specialBlocks ? pl.specialBlocks.length : 0) +
+    ' 试' + (pl.exams ? pl.exams.length : 0) +
+    ' 假' + (pl.holidays ? pl.holidays.length : 0))
+  /* 刚落库就立刻算一遍「今天」的判定结果：手机上显示有课、手环却是空的时候，
+     这一行能直接看出是周次算出来是 0、还是这天压根没排课、还是 override 把它清空了。 */
+  auditToday('today')
   return { ok: true, shape: lastShape }
+}
+
+/* ---------------------------------------------------------------------------
+ * 分片接收（协议 v4.1 / 手机端 WearableScheduleSync.sendChunkAt）
+ *
+ * 为什么要有这一节：手机端整包超过 16 KB 就改成分片发 —— 正常课表 20–30 KB，
+ * 所以真实用户的每一包几乎都是分片。手环侧不认 chunk 的话，这些包会以
+ * 「v4 整表 required（无 courses 数组）」被拒掉，用户看到的就是「推了没反应」。
+ *
+ * 手机发来的每一片（协议形态，见 sendChunkAt 的 envelope）：
+ *   { "protocol":"nexio.schedule", "action":"chunk",
+ *     "chunk": { "id":"c1a2b3", "i":0, "n":7, "total":21345 },
+ *     "text":"<该片原文>" }
+ *   - id     同一整包的片共享；新一次推送会换新 id（手机端 newChunkId）
+ *   - i      0 起的分片序号；n 是总片数
+ *   - total  整包按 JS 字符数计的原文长度，收尾时用它校验拼出来是否完整
+ *
+ * 拼好之后原样交给 applyPhonePayload —— 也就是分片只是「怎么收」，
+ * 「收到的这包能不能用」仍由 normalizePayload 一处说了算。
+ *
+ * ⚠️ 必须容忍的乱序与交错：
+ *   - 小米 interconnect 不保证送达顺序，也允许重发（同一片到两次），
+ *     所以按 i 落位、重复片直接覆盖（内容相同，不算错误）。
+ *   - 上一次推送失败时手机可能已经在发新包，两串片会交错到达，
+ *     因此按 id 分开攒，而不是全局只有一个缓冲。
+ * ------------------------------------------------------------------------- */
+
+/** 分片缓冲上限：超过就丢最旧的一条，防止坏包把内存撑爆 */
+const CHUNK_MAX_SESSIONS = 2
+/**
+ * 一条分片链多久没进新片就作废。
+ *
+ * 手机端是「上一片成功回调后才发下一片」的串行发送，一片 3 KB 在蓝牙上
+ * 通常几十毫秒，6 秒没动基本可以断定链路断了。屏上不该为一条死链
+ * 一直留 4 成进度。
+ */
+const CHUNK_TIMEOUT_MS = 6000
+
+/**
+ * 正在收的分片链：id → { n, total, parts[], createdAt }
+ *
+ * 用 Map 的插入顺序当 LRU：新会话进来超过 [CHUNK_MAX_SESSIONS] 条时，
+ * 最老的那条必然是不完整且已被放弃的（手机不会同时推两张课表）。
+ */
+const chunkSessions = new Map()
+/** 正在收片时通知页面显示进度；不在收片状态时为 null */
+let chunkState = null
+
+/** 分片进度订阅者（页面用它亮进度行） */
+const chunkListeners = []
+
+/** 'i/n' 是给用户看的，0 起的分片序号要 +1 才对得上手机弹窗的「第 i/n 片」 */
+function chunkProgressOf() {
+  if (!chunkState) return null
+  return {
+    id: chunkState.id,
+    index: chunkState.got,
+    total: chunkState.n,
+    chars: chunkState.chars,
+    totalChars: chunkState.total
+  }
+}
+
+function emitChunkState() {
+  const st = { active: !!chunkState, progress: chunkProgressOf() }
+  for (let i = 0; i < chunkListeners.length; i++) {
+    try {
+      chunkListeners[i](st)
+    } catch (e) {
+    }
+  }
+}
+
+/**
+ * 收下一片。收齐则拼包落库并返回 applyPhonePayload 的结果；
+ * 否则返回 { ok: true, pending: true }（正在收，页面靠 onChunkProgress 画进度）。
+ * @param {object} msg 已解析的分片信封
+ */
+function acceptChunk(msg) {
+  // 进来先扫掉已经断掉的旧链：断在半包上的链不扫，状态卡会一直亮着「正在接收课表」
+  sweepChunks()
+  const meta = isPlainObject(msg.chunk) ? msg.chunk : {}
+  const id = String(meta.id || '')
+  const n = parseInt(meta.n, 10)
+  const i = parseInt(meta.i, 10)
+  const total = parseInt(meta.total, 10)
+  // 信封不完整：拼不出任何东西，也没法判断缺哪片。明确报错而不是静默丢弃，
+  // 否则用户只看到进度卡住，手环这边连一句可展示的原因都没有。
+  if (!id || !(n > 0) || !(i >= 0) || i >= n) {
+    const error = 'bad chunk envelope id=' + (id || 'none') + ' i=' + meta.i + ' n=' + meta.n
+    lastError = error
+    audit('chunk-bad', error)
+    reportXferError({ phase: 'push', code: 'chunk', version: 0, hint: diagHint })
+    return { ok: false, error: error }
+  }
+  if (typeof msg.text !== 'string') {
+    const error = 'chunk without text id=' + id + ' i=' + (i + 1) + '/' + n
+    lastError = error
+    audit('chunk-bad', error)
+    reportXferError({ phase: 'push', code: 'chunk', version: 0, hint: diagHint })
+    return { ok: false, error: error }
+  }
+
+  let sess = chunkSessions.get(id)
+  if (sess && sess.n !== n) {
+    /* 同 id 片数对不上：手机侧 id 是「时间戳转 36 进制」，理论上不会撞，
+       真撞上说明前面的链已经废了，丢弃重建比混着拼安全得多。 */
+    audit('chunk-reset', 'id=' + id + ' n ' + sess.n + '→' + n)
+    chunkSessions.delete(id)
+    sess = null
+  }
+  if (!sess) {
+    sess = { id: id, n: n, total: isNaN(total) ? 0 : total, parts: new Array(n), got: 0, chars: 0, createdAt: Date.now() }
+    chunkSessions.set(id, sess)
+    /* 只留最近 CHUNK_MAX_SESSIONS 条：Map 保持插入顺序，第一条即最老 */
+    while (chunkSessions.size > CHUNK_MAX_SESSIONS) {
+      const oldest = chunkSessions.keys().next().value
+      audit('chunk-drop', 'id=' + oldest + ' (superseded by ' + id + ')')
+      chunkSessions.delete(oldest)
+    }
+    // 新链开张：上一包如果正亮着错，先别收 —— 收齐后会 resolveXferError
+    chunkState = { id: id, n: n, total: sess.total, got: 0, chars: 0, startedAt: Date.now() }
+    audit('chunk-start', 'id=' + id + ' n=' + n + ' total=' + (isNaN(total) ? '?' : total))
+  }
+
+  // 重复片（链路重发）直接覆盖：内容一致，覆盖不影响结果，也不会重复计进度
+  if (sess.parts[i] == null) {
+    sess.got += 1
+    sess.chars += msg.text.length
+  }
+  sess.parts[i] = msg.text
+  if (chunkState && chunkState.id === id) {
+    chunkState.got = sess.got
+    chunkState.chars = sess.chars
+  }
+  emitChunkState()
+
+  if (sess.got < sess.n) {
+    return { ok: true, pending: true, shape: '分片 ' + sess.got + '/' + sess.n }
+  }
+
+  // 收齐：按 i 顺序拼回整包原文
+  let text = ''
+  for (let k = 0; k < sess.n; k++) {
+    if (sess.parts[k] == null) {
+      // got === n 时不可能缺片，兜一层纯防御（长度校验会拦住下面）
+      text = ''
+      break
+    }
+    text += sess.parts[k]
+  }
+  chunkSessions.delete(id)
+  chunkState = null
+  emitChunkState()
+
+  /* 长度对不上 = 拼出来的不是原包（片被截断、或中间混进了别的包）。
+     这时绝不能拿去解析：JSON 残缺的报错是 'invalid json'，会把「传输问题」
+     说成「格式问题」，把人带偏。直接用自己算的字符数说明差多少。 */
+  if (sess.total > 0 && text.length !== sess.total) {
+    const error = '分片不完整 ' + text.length + '/' + sess.total + ' 字符'
+    lastError = error
+    audit('chunk-incomplete', 'id=' + id + ' n=' + sess.n + ' ' + text.length + '/' + sess.total)
+    reportXferError({ phase: 'push', code: 'chunk', version: 0, hint: diagHint })
+    return { ok: false, error: error }
+  }
+
+  audit('chunk-done', 'id=' + id + ' n=' + sess.n + ' chars=' + text.length +
+    ' cost=' + (Date.now() - sess.createdAt) + 'ms')
+  return applyPhonePayload(text)
+}
+
+/**
+ * 丢掉超过 [CHUNK_TIMEOUT_MS] 没进片的链。
+ *
+ * 由轮询节拍（startPolling 的 5 分钟太粗）改为页面 onShow 与每次收片顺带调用，
+ * 不额外起定时器：手环上多一个 setInterval 就是多一份耗电。
+ * @returns {boolean} 是否真的丢了链（调用方可据此刷新一次 UI）
+ */
+function sweepChunks() {
+  if (!chunkSessions.size) return false
+  const now = Date.now()
+  let dropped = false
+  chunkSessions.forEach(function (sess, id) {
+    if (now - sess.createdAt < CHUNK_TIMEOUT_MS) return
+    chunkSessions.delete(id)
+    dropped = true
+    audit('chunk-timeout', 'id=' + id + ' got=' + sess.got + '/' + sess.n +
+      ' idle=' + (now - sess.createdAt) + 'ms')
+    lastError = '分片超时 ' + sess.got + '/' + sess.n
+    reportXferError({ phase: 'push', code: 'chunk', version: 0, hint: diagHint })
+  })
+  if (dropped) {
+    chunkState = null
+    emitChunkState()
+  }
+  return dropped
+}
+
+/** 订阅分片进度，返回取消函数；订阅时先回放当前状态避免漏掉先亮后订阅 */
+function onChunkProgress(fn) {
+  if (typeof fn !== 'function') {
+    return function () {}
+  }
+  chunkListeners.push(fn)
+  try {
+    fn({ active: !!chunkState, progress: chunkProgressOf() })
+  } catch (e) {
+  }
+  return function () {
+    const idx = chunkListeners.indexOf(fn)
+    if (idx >= 0) chunkListeners.splice(idx, 1)
+  }
 }
 
 function handleMessageEvent(evt) {
   if (!evt) return
   // 文档：connect.onmessage 回调参数 data 为 String，实际可能是 { data }
   const raw = evt.data != null ? evt.data : evt
+  audit('onmessage', typeof raw + ':' + (typeof raw === 'string' ? raw.length : 'obj'))
+  /* 分片是「多条消息拼成一个包」，节拍比整包密得多，每片前顺一次超时清理：
+     既不额外起定时器，也不会让中断的链一直占着进度行。 */
+  sweepChunks()
   handlePhoneMessage(raw)
 }
 
@@ -1196,7 +1583,7 @@ function bindConnect() {
     // 通道通了，上一次的失败原因立即作废，别让状态卡挂着「超时」
     diagCode = 0
     diagHint = ''
-    console.log('[sync] interconnect open, reconnected=', data && data.isReconnected)
+    audit('connect-open', 'reconnected=' + !!(data && data.isReconnected))
     notifyConnected()
     // force：重连事件必须立刻拉一次，不能被节流窗口吞掉。
     // （之前不带 force：开机时通道没连上的失败请求会占掉 15s 窗口，
@@ -1208,7 +1595,7 @@ function bindConnect() {
     ready = false
     connectNotified = false
     lastError = (data && data.data) || 'closed'
-    console.log('[sync] interconnect closed', lastError)
+    audit('connect-closed', 'error=' + lastError)
     // 手机断连后停止轮询，避免无效空转；重连时恢复
     stopPolling()
     // 断开后问一次原因：204 是链路/配对问题，1001 是手机端没装，1000 多为签名不一致
@@ -1218,7 +1605,7 @@ function bindConnect() {
     ready = false
     connectNotified = false
     lastError = (data && (data.data || data.code)) || 'error'
-    console.log('[sync] interconnect error', lastError)
+    audit('connect-error', 'error=' + lastError)
     stopPolling()
     diagnose(false)
   }
@@ -1232,7 +1619,6 @@ function requestSync(reason, force) {
   if (!connect) return
   const now = Date.now()
   if (!force && now - lastRequestAt < REQUEST_MIN_GAP_MS) {
-    console.log('[sync] request throttled (' + (reason || 'manual') + ')')
     return
   }
   lastRequestAt = now
@@ -1241,17 +1627,19 @@ function requestSync(reason, force) {
     version: PROTOCOL_VERSION,
     action: ACTION.REQUEST,
     reason: reason || 'manual',
+    /* 声明「本 rpk 会收分片」。手机端把它记进 receiverChunkCapable 并打日志，
+       用来判断「手环收到一堆不认识的包」到底是没换 rpk 还是分片真的坏了。
+       手机端并不按它决定发不发分片（大表永远走分片），所以这里是纯声明。 */
+    chunk: true,
     sentAt: now
   }
   connect.send({
     data: body,
     success: function () {
-      console.log('[sync] request sent (' + body.reason + ')')
       scheduleRetry()
     },
     fail: function (data, code) {
       lastError = 'request fail ' + code
-      console.log('[sync] request fail', lastError)
       // 通道本来就没就绪（刚开机 / 刚断线）：这次失败不用排重试队列，
       // onopen 会带 force 再拉一次。否则 3 次退避重试全是白跑，还占着节流窗口。
       if (ready) scheduleRetry()
@@ -1272,7 +1660,6 @@ function scheduleRetry() {
       return
     }
     if (retryCount >= MAX_RETRY) {
-      console.log('[sync] retry give up, 手机端没回应')
       retryCount = 0
       // 重试用尽仍没数据：问一次通道为什么不通，把原因留给状态卡
       diagnose(true)
@@ -1294,6 +1681,8 @@ function ensureFresh(reason) {
   const tag = reason || 'ensure-fresh'
   /* 回到前台：开关开着就趁这次把摘要刷新一遍（模块只认文件，靠这次落盘） */
   writeRemindSummary(false)
+  /* 息屏/切走期间接收链路是断的，回来第一件事是清掉那些补不齐的半截片 */
+  sweepChunks()
   if (!lastAt || Date.now() - lastAt > STALE_MS) {
     retryCount = 0
     requestSync(tag, true)
@@ -1315,7 +1704,7 @@ function init() {
   // 幂等：app.ux 与页面 onInit 都会调 init()。已经起来过就直接返回，
   // 否则会重复读一遍 storage、重复 notify（首屏多一次无谓的整页重渲染）。
   if (connect) return
-  /* 课前提醒开关：读回持久化状态（跨启动保留）；读到「开」会补写一次摘要 */
+  /* 缓存与提醒开关是异步恢复的：先让 notify 等一拍，避免在空表上闪一下 */
   loadRemindSwitch()
   // 缓存必须先读：冷启动时不依赖任何连接状态
   cachePending = true
@@ -1344,7 +1733,6 @@ function init() {
             applyPayload(result.payload)
             /* 冷启动恢复出来的课表也要能导出（手环离线时这是唯一的来源） */
             rememberPayload(result.payload)
-            console.log('[sync] cache restored, savedAt=' + cachedAt + ' ' + lastShape)
             /*
              * 冷启动补写一次导出文件：慢的话模块最长要等两分钟（它的重扫周期）
              * 才看到新内容，但至少不会因为「这次没连手机」而完全没数据。
@@ -1352,15 +1740,12 @@ function init() {
              */
             exportFile.exportFromCache(function (r) {
               if (r.ok) {
-                console.log('[sync] 冷启动补写导出文件: ' + (r.path || '(节流)'))
               } else {
-                console.log('[sync] 冷启动补写失败: ' + r.err)
               }
               lastExport = r
             }, true)
           } else {
             lastError = 'cache rejected: ' + result.error
-            console.log('[sync] cache rejected:', result.error)
           }
         }
         // 无论恢复成功与否都通知一次：页面首帧在等这个通知再渲染，
@@ -1406,7 +1791,6 @@ function init() {
     })
   } catch (e) {
     lastError = String(e)
-    console.log('[sync] init fail', lastError)
   }
 }
 
@@ -1444,6 +1828,12 @@ function teardown() {
   resetExportUi()
   // 下一次 init 是全新的连接，别把上一次进程的失败页 / 静音状态带过来
   resolveXferError()
+  /* 分片链也是「上一次连接」的东西：断链时手上那串片已经不可能补齐了 */
+  chunkSessions.clear()
+  if (chunkState) {
+    chunkState = null
+    emitChunkState()
+  }
   if (readyPollTimer) {
     clearTimeout(readyPollTimer)
     readyPollTimer = null
@@ -1510,6 +1900,10 @@ function getStatus() {
     exportPercent: exportPercent,
     /** 传输失败页是否正在显示（手机推的课表用不了 / 请求后手机没回应） */
     xferError: !!xferError,
+    /** 是否正在收分片（手机把大课表切片发来的过程中） */
+    chunking: !!chunkState,
+    /** 分片进度 { id, index, total, chars, totalChars }，chunking 为假时是 null */
+    chunkProgress: chunkProgressOf(),
     /** 最近一次导出给 Canopus 模块的结果（null=还没试过） */
     exportOk: !!(lastExport && lastExport.ok),
     exportPath: (lastExport && lastExport.path) || '',
@@ -1547,5 +1941,22 @@ export default {
   onXferError: onXferError,
   dismissXferError: dismissXferError,
   getStatus: getStatus,
+  /** 订阅分片接收进度（手机把大课表切片发来时用），返回取消函数 */
+  onChunkProgress: onChunkProgress,
+  /** 丢掉超时没进片的分片链（页面 onShow 与收片时内部也会调） */
+  sweepChunks: sweepChunks,
+  /** 接收侧审计日志（排障用，最近 AUDIT_KEEP 行，新的在后） */
+  getAuditLog: getAuditLog,
+  /**
+   * 让页面把自身的运行时异常也记进同一份审计日志。
+   *
+   * 存在的理由是一次真实的静默失败：buildDay 里误用了未定义的 `day`，
+   * 翻到有课那天就抛 ReferenceError，refreshHome 整段中断、this.day 没被赋值，
+   * 页面停在上一帧 —— 用户看到的是「滑到有课的天没反应」，像是手势丢了。
+   * 这类错误既不写 console 也不弹错误页，只能靠调用方自己记一行。
+   */
+  audit: audit,
+  /** 记录一条「今天为什么没课」的判定证据（week/day/总课/今日排课/ov/sw） */
+  auditToday: auditToday,
   isCachePending: function () { return cachePending }
 }

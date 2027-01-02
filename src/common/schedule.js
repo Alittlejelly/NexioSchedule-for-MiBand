@@ -17,12 +17,17 @@ const SECTION_META = {
 const SECTION_ORDER = ['morning', 'afternoon', 'evening']
 
 /**
- * 课前提醒提前量的缺省值（15 分钟）。
+ * 课前提醒提前量的缺省值（20 分钟）。
  *
- * 手机端 settings.pre_class_reminder_minutes 会覆盖它（源 App 的用户设置，默认 20）；
+ * 手机端 settings.pre_class_reminder_minutes 会覆盖它（源 App 的用户设置，
+ * CourseRepository.getPreClassReminderMinutes() 的缺省值同样是 20）；
  * 只有对端没下发这个字段（老版本 APK）时才用这个固定值，见 preClassLeadMinutes。
+ *
+ * 这里原本写的是 15，与手机端缺省不一致：用户没动过手机设置时，新 APK 会下发
+ * 20 盖掉它，看不出问题；但老 APK 不下发该字段，手环就退回 15 —— 同一个用户在
+ * 两个版本上「快上课了」的时刻会差 5 分钟，且没有任何地方会提示这件事。
  */
-const DEFAULT_PRE_CLASS_LEAD = 15
+const DEFAULT_PRE_CLASS_LEAD = 20
 
 /**
  * 一周课程：key 为 0-6（周日-周六，即 JS Date.getDay() 原生值）。
@@ -190,6 +195,18 @@ function holidayNameFor(date) {
   return h ? (h.name || '') : ''
 }
 
+/**
+ * 是否是调休补班日（工作日被调过来上课的那天）。
+ * 与 isHolidayDate 互斥：override 里 holiday 优先，只有 holiday 为假才看 workswap；
+ * 没有 override 时退回 holiday 表里的 type=1（调休）条目。
+ * 卡片右上角的「调」标识用它决定是否显示。
+ */
+function isWorkSwapDate(date) {
+  const ov = overrideFor(date)
+  if (ov) return !ov.holiday && !!ov.workswap
+  return findHolidayEntry(date, 1) != null
+}
+
 /* ---------------------------------------------------------------------------
  * 整表模式（协议 version=4）：手机一次推「整学期课程 + 学期设置 + 节次时间」，
  * 手环自己算周次
@@ -218,6 +235,24 @@ let fullSectionTimes = {}
  * 未命中的日期维持 v4.0 原推算路径，行为逐字节不变。
  */
 let dayOverrides = {}
+
+/**
+ * 手机端下发的特殊课程块（specialBlocks），归一化后缓存：
+ *  { id, name, startTime:'HH:mm', endTime:'HH:mm', items:[{id,startDay,endDay,name}] }
+ * items 用手机域星期（1=周一..7=周日）；一块在某日生效当且仅存在一条
+ * items 覆盖该星期（与手机端 SpecialBlock.itemOn 一致）。
+ */
+let specialBlocks = []
+
+/**
+ * 手机端下发的考试日程（v4.4 起，exams）：手机把带考试信息的日程
+ * （AgendaItem.exam != null）按日期直推过来：
+ *  { id, date:'YYYY-MM-DD', name, startTime:'HH:mm', endTime:'HH:mm',
+ *    location, seat, courseId, courseName }
+ * courseId 是关联课表课程的 id：命中当天课程卡片时在该卡右上角挂「考」；
+ * 没关联（或关联的课当天不在列表里）时考试本身独立成卡，同样挂「考」。
+ */
+let exams = []
 
 /** 写入覆盖表（sync 应用 payload 与冷启动复原共用）。非法形态一律清空回退推算。 */
 function setDayOverrides(list) {
@@ -312,8 +347,47 @@ function normalizeFullSettings(raw) {
       s.pre_class_reminder_minutes != null
         ? s.pre_class_reminder_minutes
         : s.preClassReminderMinutes
+    ),
+    /* 课前提醒总开关（手机端 CourseRepository.getPreClassReminder()，缺省 false）。
+       这一项和提前量是两个独立设置：用户可以在手机上关掉提醒、却保留提前量。
+       ⚠️ 缺字段时按「不限制」处理，而不是按手机的缺省 false —— 老 APK 压根不下发
+       这个字段，若在此当成「关」，升级后所有老用户会突然失去手环上的课前提醒。
+       协议 v4.2 起手机端总会下发，届时这个兼容分支自然不再触发。 */
+    preClassOn: normalizeOptBool(
+      s.pre_class_reminder != null ? s.pre_class_reminder : s.preClassReminder
+    ),
+    /* 提醒节次范围（手机 getPreClassReminderStartSection / EndSection）：
+       start 为空时按 1（第一节），end 为 0 表示不限。两者都空 = 不限。 */
+    preClassStartSection: normalizeSectionBound(
+      s.pre_class_reminder_start_section != null
+        ? s.pre_class_reminder_start_section
+        : s.preClassReminderStartSection
+    ),
+    preClassEndSection: normalizeSectionBound(
+      s.pre_class_reminder_end_section != null
+        ? s.pre_class_reminder_end_section
+        : s.preClassReminderEndSection
     )
   }
+}
+
+/**
+ * 可缺省的布尔值：只有明确的 true/false 才采纳，其余（含缺字段）返回 null
+ * 表示「对端没说」。与 false 区分开是为了让老协议保持现有行为。
+ */
+function normalizeOptBool(v) {
+  if (v === true || v === false) return v
+  if (v === 'true') return true
+  if (v === 'false') return false
+  if (v === 1) return true
+  if (v === 0) return false
+  return null
+}
+
+/** 节次边界：非负整数，其余返回 0（0 = 不限 / 缺省） */
+function normalizeSectionBound(v) {
+  const n = toInt(v, 0)
+  return n > 0 ? n : 0
 }
 
 /** 课前提醒提前量（分钟）：合法区间 1-120，异常值一律回落到缺省值 */
@@ -326,12 +400,73 @@ function normalizePreClassLead(v) {
 /**
  * 「快上课了」的判定提前量。
  * 手机下发 settings.pre_class_reminder_minutes（源 App 的课前提醒设置）后跟随手机；
- * 没有该字段时用 band 端的固定值 15 分钟。
+ * 没有该字段时用表端固定值（DEFAULT_PRE_CLASS_LEAD，20 分钟）。
  */
 function preClassLeadMinutes() {
   return fullSettings && fullSettings.preClassLead > 0
     ? fullSettings.preClassLead
     : DEFAULT_PRE_CLASS_LEAD
+}
+
+/**
+ * 课前提醒的总开关。对端没下发该字段（老 APK）时返回 true —— 保持升级前的行为，
+ * 因为改动前手环压根不看这个字段，提醒一直是有效的。
+ */
+function preClassReminderOn() {
+  if (!fullSettings) return true
+  return fullSettings.preClassOn !== false
+}
+
+/**
+ * 某门课是否落在提醒的节次范围内（对齐手机端 CourseTimeResolver.isInReminderSections）。
+ *
+ * 手机端的规则：start<=1 且 end<=0 时不限；否则把节次换算成时间窗，
+ * 用「课程实际开始时间」判断 —— 这样自定义时间的课也能被排除。
+ * 节次表缺失/时间非法时退回按 startSection 比较，宁可多提醒。
+ *
+ * @param c 课程对象，需带 startSection / startTime
+ */
+function inReminderSections(c) {
+  const start = fullSettings && fullSettings.preClassStartSection > 0
+    ? fullSettings.preClassStartSection
+    : 1
+  const end = fullSettings && fullSettings.preClassEndSection > 0
+    ? fullSettings.preClassEndSection
+    : 0
+  if (start <= 1 && end <= 0) return true
+  if (!c) return true
+
+  const windowStart = sectionStartMinutes(start)
+  const windowEnd = end <= 0 ? -1 : sectionEndMinutes(end)
+  const courseStart = hmToMinutes(c.startTime)
+  /* hmToMinutes / sectionStartMinutes 用 -1 表示非法或缺失，这里逐个排除 */
+  if (windowStart >= 0 && courseStart >= 0 && (end <= 0 || windowEnd >= 0)) {
+    if (windowEnd < 0) return courseStart >= windowStart
+    if (windowStart <= windowEnd) return courseStart >= windowStart && courseStart <= windowEnd
+  }
+  /* 时间信息不全：退回节次比较 */
+  const cs = toInt(c.startSection, 0)
+  if (cs <= 0) return true
+  if (cs < start) return false
+  if (end > 0 && cs > end) return false
+  return true
+}
+
+/** 第 n 节的结束时刻（分钟）；-1 表示节次表缺这一节或时间非法 */
+function sectionEndMinutes(n) {
+  const raw = fullSectionTimes[n]
+  if (!raw) return -1
+  const parts = String(raw).split('-')
+  return hmToMinutes(parts[parts.length - 1].trim())
+}
+
+/**
+ * 这门课此刻该不该出现在「快上课了」/课前提醒摘要里。
+ * 开关关掉、或不在节次范围内，都不提醒。
+ */
+function shouldRemindCourse(c) {
+  if (!preClassReminderOn()) return false
+  return inReminderSections(c)
 }
 
 /** 手机若直接给了时段（'morning'/'afternoon'/'evening' 或 0/1/2）就照用 */
@@ -402,6 +537,7 @@ function setFullSchedule(data) {
     if (c) list.push(c)
   }
   fullCourses = list
+  setSpecialBlocks(data.specialBlocks)
   hasSynced = true
 }
 
@@ -412,6 +548,216 @@ function clearWeekState() {
   fullSectionTimes = {}
   weekOffset = 0
   dayOverrides = {}
+  specialBlocks = []
+  exams = []
+}
+
+/* ---------------------------------------------------------------------------
+ * 特殊课程（specialBlocks）
+ *
+ * 与手机端 SpecialBlock / SpecialItem 对齐（core/.../data/model/TimeConfig.kt）：
+ *   块    { id, name, startTime:'HH:mm', endTime:'HH:mm', items[] }
+ *   安排  { id, name, startDay:1..7, endDay:1..7 }   // 手机域 1=周一..7=周日
+ *
+ * 与手机端 McpLocalServer.specialBlocksOnDay 一致：
+ *   - 块没有逐日安排（items 为空）时不算当天的课；
+ *   - 一天最多命中一条安排（firstOrNull 语义）；
+ *   - 显示名 = 安排名非空 ? 安排名 : 块名；
+ *   - 特殊课程无节次/周次概念，只按起止时间独立成段，不参与周次过滤。
+ * --------------------------------------------------------------------------- */
+
+function normalizeSpecialBlock(raw, index) {
+  if (!raw || typeof raw !== 'object') return null
+  const name = String(raw.name || '').trim()
+  const startTime = String(raw.startTime || '').trim()
+  const endTime = String(raw.endTime || '').trim()
+  if (!name || !startTime || !endTime) return null
+  const items = []
+  if (Array.isArray(raw.items)) {
+    for (let i = 0; i < raw.items.length; i++) {
+      const it = raw.items[i]
+      if (!it) continue
+      const sd = toInt(it.startDay, -1)
+      const ed = toInt(it.endDay, -1)
+      if (sd < 1 || sd > 7 || ed < 1 || ed > 7 || ed < sd) continue
+      items.push({
+        id: it.id != null ? String(it.id) : 's' + index + '-' + i,
+        name: String(it.name || '').trim(),
+        startDay: sd,
+        endDay: ed
+      })
+    }
+  }
+  return {
+    id: raw.id != null ? String(raw.id) : 'sb' + index,
+    name: name,
+    startTime: startTime,
+    endTime: endTime,
+    items: items
+  }
+}
+
+function setSpecialBlocks(list) {
+  specialBlocks = []
+  if (!Array.isArray(list)) return
+  for (let i = 0; i < list.length; i++) {
+    const b = normalizeSpecialBlock(list[i], i)
+    if (b) specialBlocks.push(b)
+  }
+}
+
+function getSpecialBlocks() {
+  return specialBlocks.slice()
+}
+
+/** 某日生效的特殊课程条目（weekday 为手机域 1=周一..7=周日） */
+function specialBlocksForDay(weekday) {
+  if (weekday < 1 || weekday > 7 || !specialBlocks.length) return []
+  const out = []
+  for (let i = 0; i < specialBlocks.length; i++) {
+    const b = specialBlocks[i]
+    let hit = null
+    for (let j = 0; j < b.items.length; j++) {
+      const it = b.items[j]
+      if (weekday >= it.startDay && weekday <= it.endDay) {
+        hit = it
+        break
+      }
+    }
+    /* 没有逐日安排的块按「每天生效」处理（对齐手机课程表页的可见行为：
+       SpecialGrid/TimelineScheduleView 画横带不按星期过滤）。hit 兜一个空安排，
+       显示名自然回落到块名，id 用 0 保持与手机端 special_${id}_0 同构。 */
+    if (!hit && b.items.length) continue
+    out.push({
+      id: 'special_' + b.id + '_' + (hit ? hit.id || 0 : 0),
+      name: (hit ? hit.name : '') || b.name,
+      blockName: b.name,
+      location: '',
+      teacher: '',
+      startTime: b.startTime,
+      endTime: b.endTime,
+      startSection: 0,
+      periods: '',
+      section: resolveSection('', b.startTime),
+      week: 0,
+      special: true
+    })
+  }
+  out.sort(byStartTime)
+  return out
+}
+
+/** 把某日生效的特殊课程并入普通课程列表，并按开始时间排序 */
+function mergeSpecials(base, date) {
+  const weekday = date.getDay() === 0 ? 7 : date.getDay() // 手机域 1=周一..7=周日
+  const specials = specialBlocksForDay(weekday)
+  if (!specials.length) return base
+  return base.concat(specials).sort(byStartTime)
+}
+
+/* ---------------------------------------------------------------------------
+ * 考试日程（exams，协议 v4.4）
+ *
+ * 与特殊课程同一条「按日期并入当日列表」的思路，但考试自带日期，不按星期：
+ *   - courseId 命中当天课程卡片 → 只在该卡右上角挂「考」（对应卡片即它）；
+ *   - 没关联课程 / 关联的课当天不在列表 → 考试本身独立成卡（时间 = 考试时间，
+ *     meta = 地点），同样挂「考」；与课程一起按开始时间排序。
+ * 假期日课程清空，但考试照常显示（考试挂真实日期，不受假期影响）。
+ * --------------------------------------------------------------------------- */
+
+/** 归一化一条考试；日期非法 / 无名 / 时间非法的脏数据直接丢弃 */
+function normalizeExam(raw, index) {
+  if (!raw || typeof raw !== 'object') return null
+  const date = String(raw.date || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const name = String(raw.name || raw.title || '').trim()
+  const startTime = String(raw.startTime || '').trim()
+  const endTime = String(raw.endTime || '').trim()
+  if (!name || !startTime || !endTime) return null
+  return {
+    id: raw.id != null ? String(raw.id) : 'ex' + index,
+    date: date,
+    name: name,
+    startTime: startTime,
+    endTime: endTime,
+    location: String(raw.location || '').trim(),
+    seat: String(raw.seat || '').trim(),
+    courseId: raw.courseId != null ? String(raw.courseId) : '',
+    courseName: String(raw.courseName || '').trim()
+  }
+}
+
+function setExams(list) {
+  exams = []
+  if (!Array.isArray(list)) return
+  for (let i = 0; i < list.length; i++) {
+    const e = normalizeExam(list[i], i)
+    if (e) exams.push(e)
+  }
+}
+
+function getExams() {
+  return exams.slice()
+}
+
+/** 某天的考试列表（dateKey 口径） */
+function examsOnDate(date) {
+  if (!exams.length) return []
+  const key = dateKey(date)
+  const out = []
+  for (let i = 0; i < exams.length; i++) {
+    if (exams[i].date === key) out.push(exams[i])
+  }
+  return out
+}
+
+/**
+ * 把考试并入当日课程列表：
+ *   1. 关联课程（courseId）当天在列表里 → 在那张卡上标 exam=true（对应卡片挂「考」）；
+ *   2. 其余考试（未关联 / 关联的课不在当天）独立成卡，考试时间 + 地点。
+ * 返回新列表；base 里的条目会被就地补 exam 标记（对象是 getTodayCourses 现造的，安全）。
+ */
+function mergeExams(base, date) {
+  const list = examsOnDate(date)
+  if (!list.length) return base
+  const out = base.slice()
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i]
+    let linked = null
+    if (e.courseId) {
+      for (let j = 0; j < out.length; j++) {
+        if (!out[j].special && !out[j].exam && String(out[j].id) === e.courseId) {
+          linked = out[j]
+          break
+        }
+      }
+    }
+    if (linked) {
+      linked.exam = true
+      continue
+    }
+    out.push({
+      id: 'exam_' + e.id,
+      name: e.courseName || e.name,
+      location: e.location,
+      teacher: e.seat ? '座位 ' + e.seat : '',
+      startTime: e.startTime,
+      endTime: e.endTime,
+      startSection: 0,
+      periods: '',
+      section: resolveSection('', e.startTime),
+      week: 0,
+      special: false,
+      exam: true
+    })
+  }
+  out.sort(byStartTime)
+  return out
+}
+
+/** 当天是否有考试（审计用） */
+function hasExamOn(date) {
+  return examsOnDate(date).length > 0
 }
 
 /**
@@ -480,6 +826,39 @@ function calibrateWeekOffset(settings, atMs) {
 /** 整表模式是否具备「渲染学期内任意一天」的条件（有课表且有学期起始日） */
 function hasFullSemester() {
   return !!(fullSettings && fullSettings.semesterStart && fullCourses.length)
+}
+
+/**
+ * 整表落库现状，供 sync 的「今天为什么没课」审计一次性取值。
+ * 只暴露判课链路真正会用到的量，避免 sync 侧去摸模块内部变量。
+ */
+function getFullStats() {
+  return {
+    courses: fullCourses.length,
+    semesterStart: fullSettings && fullSettings.semesterStart
+      ? dateKey(fullSettings.semesterStart)
+      : '',
+    currentWeek: fullSettings ? fullSettings.currentWeek : 0,
+    weekOffset: weekOffset,
+    totalWeeks: fullSettings ? fullSettings.totalWeeks : 0
+  }
+}
+
+/** 该日是否有手机下发的逐日裁决（有则以它为准，不再按星期/周次筛） */
+function hasOverrideOn(date) {
+  return !!overrideFor(date)
+}
+
+/** 该日星期几的课有几门（**不按周次过滤**）：0 = 这天本来就没排课 */
+function countCoursesOnDay(date) {
+  if (!fullCourses.length) return 0
+  const day = phoneDayToWatchDay(date.getDay() === 0 ? 7 : date.getDay())
+  if (day < 0) return 0
+  let n = 0
+  for (let i = 0; i < fullCourses.length; i++) {
+    if (fullCourses[i].day === day) n += 1
+  }
+  return n
 }
 
 function weekTextFor(date, realNow) {
@@ -613,6 +992,9 @@ function fullCoursesForDay(day, week) {
       teacher: c.teacher,
       startTime: t.startTime,
       endTime: t.endTime,
+      /* 节次随课程一起透出：课前提醒的节次范围判定在时间信息不全时按它回退
+         （见 inReminderSections）；不带上就永远读到 0，等于「不限」。 */
+      startSection: c.startSection,
       periods: fullSectionText(c),
       section: fullCourseSection(c),
       week: week
@@ -675,7 +1057,8 @@ function getTodayCourses(date) {
     // 手机已把当天要上的课逐条裁决完（含节次剔除后的实际清单）。
     // 课程条目与顶层 courses 同构（dayOfWeek 1-7），复用 normalizeFullCourse
     // 走同一条解析/时间链路，避免第二套取数代码；排序与 fullCoursesForDay 一致按开始时间。
-    if (ov.holiday) return []
+    // 假期日课程清空，但**考试照常显示**（考试是日程不是课程，用户必须看到）。
+    if (ov.holiday) return mergeExams([], date)
     const out = []
     const list = Array.isArray(ov.courses) ? ov.courses : []
     for (let i = 0; i < list.length; i++) {
@@ -689,17 +1072,19 @@ function getTodayCourses(date) {
         teacher: c.teacher,
         startTime: t.startTime,
         endTime: t.endTime,
+        startSection: c.startSection,
         periods: fullSectionText(c),
         section: fullCourseSection(c),
         week: ov.week || 0
       })
     }
     out.sort(byStartTime)
-    return out
+    return mergeExams(mergeSpecials(out, date), date)
   }
   const day = resolveDisplayDayKey(date)
-  if (day < 0) return []
-  return fullCoursesForDay(day, lookupWeekFor(date))
+  // 假期日（day=-1）课程不排，但考试仍要显示（考试挂真实日期，不受假期影响）
+  if (day < 0) return mergeExams([], date)
+  return mergeExams(mergeSpecials(fullCoursesForDay(day, lookupWeekFor(date)), date), date)
 }
 
 /**
@@ -809,6 +1194,8 @@ function buildHomeViewModel(viewDate, util, realNow) {
         meta: buildMeta(c),
         status: statusInfo.status,
         countdown: statusInfo.countdown.text,
+        special: !!c.special,
+        exam: !!c.exam,
         section: c.section
       })
     }
@@ -836,6 +1223,8 @@ function buildHomeViewModel(viewDate, util, realNow) {
       timeText: focus.startTime + ' - ' + focus.endTime,
       startTime: focus.startTime,
       endTime: focus.endTime,
+      /* 节次范围判定要用：时间表缺失时退回按节次比较（见 inReminderSections） */
+      startSection: focus.startSection || 0,
       meta: buildMeta(focus),
       countdown: cd.text
     }
@@ -864,6 +1253,7 @@ function buildHomeViewModel(viewDate, util, realNow) {
     groups: sectionViews,
     hasSynced: hasSynced,
     isHoliday: isHolidayDate(date),
+    isSwap: isWorkSwapDate(date),
     holidayName: holidayNameFor(date),
     emptyState: emptyState
   }
@@ -893,22 +1283,36 @@ export default {
   isFullMode,
   hasFullSemester,
   weekForDate,
+  lookupWeekFor,
   activeWeek,
   weekTextFor,
   setQuote,
   getQuote,
   setHolidays,
   setDayOverrides,
+  setSpecialBlocks,
+  getSpecialBlocks,
+  setExams,
+  getExams,
+  hasExamOn,
   getHolidays,
   isHolidayDate,
   holidayNameFor,
+  isWorkSwapDate,
   findWorkSwap,
+  /* 审计用：整表落库现状 / 当天有无逐日裁决 / 当天星期几排了几门（不按周次过滤） */
+  getFullStats,
+  hasOverrideOn,
+  countCoursesOnDay,
   resolveDisplayDayKey,
   resolveSection,
   getWeekdayName,
   buildHomeViewModel,
   buildMeta,
   preClassLeadMinutes,
+  preClassReminderOn,
+  inReminderSections,
+  shouldRemindCourse,
   markSynced,
   hasSyncedSchedule
 }
