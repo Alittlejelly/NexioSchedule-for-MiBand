@@ -5,14 +5,14 @@
     "name": "Nexio课程表",
     "description": "更轻盈，更优雅的课程表",
     "preview": [
+      "media/cover-1.webp",
       "media/cover-1-3.png",
-      "media/cover-1-4.png",
-      "media/cover-1-5.png",
+      "media/cover-1.png",
       "media/cover-1-1.png",
       "media/cover-1-2.png"
     ],
-    "icon": "media/show_icon.png",
-    "cover": "media/cover-1.png",
+    "icon": "media/画板 144.webp",
+    "cover": "media/cover-1.webp",
     "author": [
       {
         "name": "bandbbs_83349",
@@ -38,10 +38,14 @@
   ],
   "downloads": {
     "xmb10p": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -85,10 +89,14 @@
       ]
     },
     "xmb10": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmb10.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -132,10 +140,14 @@
       ]
     },
     "xmb11": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmb10.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -179,10 +191,14 @@
       ]
     },
     "xmb10nfc": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmb10.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -226,10 +242,14 @@
       ]
     },
     "xmb11nfc": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmb10.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -273,10 +293,14 @@
       ]
     },
     "xmrw5": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -316,10 +340,14 @@
       ]
     },
     "xmrw6": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -359,10 +387,14 @@
       ]
     },
     "xmrw5xring": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -402,10 +434,14 @@
       ]
     },
     "xmb9": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmb10.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmb10.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -445,10 +481,14 @@
       ]
     },
     "xmb9p": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手环端新增支持显示考试课程与特殊课表\n2.手环端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -488,10 +528,14 @@
       ]
     },
     "xmws4xring": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmws4xring.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -511,10 +555,14 @@
       ]
     },
     "xmws441": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmws4xring.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -534,10 +582,14 @@
       ]
     },
     "xmws4": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmws4xring.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -557,10 +609,14 @@
       ]
     },
     "xmws541": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmws4xring.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
@@ -580,10 +636,14 @@
       ]
     },
     "xmws5": {
-      "version": "2.0.9-release",
-      "file_name": "downloads/com.haooz.chedule.release.2.0.9-release-xmws4xring.rpk",
-      "versionCode": 209,
+      "version": "2.0.10-release",
+      "file_name": "downloads/com.haooz.chedule.release.2.0.10-release-xmws4xring.rpk",
+      "versionCode": 2010,
       "updatelogs": [
+        {
+          "version": "2.0.10-release",
+          "content": "1.手表端新增支持显示考试课程与特殊课表\n2.手表端图标同步换新"
+        },
         {
           "version": "2.0.9-release",
           "content": "1.新增调休日课程右上角标识\n2.优化课程导入方案\n3.优化更多细节"
