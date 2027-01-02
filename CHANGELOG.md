@@ -26,7 +26,7 @@
 
 **其它**
 
-- 版本 2.0.10-release / versionCode 2010；应用图标更新。
+- 版本 2.0.10-release / versionCode 2010；应用图标与关于页应用图标（`about_icon_round.png`）更新。
 - `tools/check-wearable-sync.mjs` 补特殊课程 / 考试回归断言。
 
 ## 2.0.9-release / versionCode 209（2026-12-27，分片进度三端统一 + 切日修复）
